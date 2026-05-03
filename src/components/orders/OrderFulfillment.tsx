@@ -86,7 +86,7 @@ interface Order {
 
 interface ShippingRate {
   id: string
-  carrier: 'UPS' | 'FedEx'
+  carrier: 'UPS' | 'FedEx' | 'USPS'
   service: string
   serviceCode: string
   price: number
@@ -144,6 +144,12 @@ export function OrderFulfillment({
   } | null>(null)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [customWeight, setCustomWeight] = useState<string>(
+    order.totalWeight > 0 ? order.totalWeight.toFixed(1) : ''
+  )
+  const [customLength, setCustomLength] = useState<string>('')
+  const [customWidth, setCustomWidth] = useState<string>('')
+  const [customHeight, setCustomHeight] = useState<string>('')
 
   // Check stock status
   const stockIssues = order.items.filter(
@@ -180,6 +186,12 @@ export function OrderFulfillment({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderId: order.id,
+          customPackage: {
+            weight: customWeight ? parseFloat(customWeight) : undefined,
+            length: customLength ? parseFloat(customLength) : undefined,
+            width: customWidth ? parseFloat(customWidth) : undefined,
+            height: customHeight ? parseFloat(customHeight) : undefined,
+          },
         }),
       })
 
@@ -225,6 +237,12 @@ export function OrderFulfillment({
           carrier: rate.carrier,
           serviceCode: rate.serviceCode,
           serviceName: rate.service,
+          customPackage: {
+            weight: customWeight ? parseFloat(customWeight) : undefined,
+            length: customLength ? parseFloat(customLength) : undefined,
+            width: customWidth ? parseFloat(customWidth) : undefined,
+            height: customHeight ? parseFloat(customHeight) : undefined,
+          },
         }),
       })
 
@@ -524,6 +542,75 @@ export function OrderFulfillment({
           <div className="flex items-center gap-2 mb-4">
             <Truck className="h-5 w-5 text-gray-400" />
             <h2 className="font-semibold text-gray-900">Shipping</h2>
+          </div>
+
+          {/* Package Dimensions */}
+          <div className="mb-6">
+            <h3 className="text-sm font-medium text-gray-700 mb-3">
+              Package Details
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">
+                  Weight (lbs)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  value={customWeight}
+                  onChange={(e) => setCustomWeight(e.target.value)}
+                  placeholder="0.5"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">
+                  Length (in)
+                </label>
+                <input
+                  type="number"
+                  step="1"
+                  min="1"
+                  value={customLength}
+                  onChange={(e) => setCustomLength(e.target.value)}
+                  placeholder="12"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">
+                  Width (in)
+                </label>
+                <input
+                  type="number"
+                  step="1"
+                  min="1"
+                  value={customWidth}
+                  onChange={(e) => setCustomWidth(e.target.value)}
+                  placeholder="10"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">
+                  Height (in)
+                </label>
+                <input
+                  type="number"
+                  step="1"
+                  min="1"
+                  value={customHeight}
+                  onChange={(e) => setCustomHeight(e.target.value)}
+                  placeholder="6"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+            </div>
+            <p className="mt-2 text-xs text-gray-400">
+              Override auto-calculated dimensions, or leave blank to use product
+              data defaults.
+            </p>
           </div>
 
           {rates.length === 0 && !isLoadingRates && (

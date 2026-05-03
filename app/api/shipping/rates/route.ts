@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/src/lib/db'
 import * as ups from '@/src/lib/carriers/ups'
 import * as fedex from '@/src/lib/carriers/fedex'
+import * as usps from '@/src/lib/carriers/usps'
 
 export interface ShippingRate {
   id: string
-  carrier: 'UPS' | 'FedEx'
+  carrier: 'UPS' | 'FedEx' | 'USPS'
   service: string
   serviceCode: string
   price: number
@@ -16,6 +17,12 @@ export interface ShippingRate {
 
 interface RateRequest {
   orderId: string
+  customPackage?: {
+    weight?: number
+    length?: number
+    width?: number
+    height?: number
+  }
 }
 
 // Default box dimensions if we can't determine from products
@@ -114,6 +121,22 @@ export async function POST(request: NextRequest) {
       height: maxHeight > 0 ? maxHeight : DEFAULT_BOX.height,
     }
 
+    // Override with custom package dimensions if provided
+    if (body.customPackage) {
+      if (body.customPackage.weight && body.customPackage.weight > 0) {
+        totalWeight = body.customPackage.weight
+      }
+      if (body.customPackage.length && body.customPackage.length > 0) {
+        boxDimensions.length = body.customPackage.length
+      }
+      if (body.customPackage.width && body.customPackage.width > 0) {
+        boxDimensions.width = body.customPackage.width
+      }
+      if (body.customPackage.height && body.customPackage.height > 0) {
+        boxDimensions.height = body.customPackage.height
+      }
+    }
+
     // Build ship-to address
     const shipTo = {
       city: order.shippingCity,
@@ -122,7 +145,7 @@ export async function POST(request: NextRequest) {
       countryCode: order.shippingCountry,
     }
 
-    // Package info for both carriers
+    // Package info for all carriers
     const packages = [
       {
         weight: totalWeight,
@@ -135,10 +158,11 @@ export async function POST(request: NextRequest) {
     console.log(`[Rates] Getting rates for order ${order.orderNumber}`)
     console.log(`[Rates] Weight: ${totalWeight} lbs, Box: ${boxDimensions.length}x${boxDimensions.width}x${boxDimensions.height}`)
 
-    // Call UPS and FedEx simultaneously
-    const [upsResult, fedexResult] = await Promise.allSettled([
+    // Call UPS, FedEx, and USPS simultaneously
+    const [upsResult, fedexResult, uspsResult] = await Promise.allSettled([
       ups.isConfigured() ? ups.getRates({ shipTo, packages }) : Promise.resolve({ rates: [], error: 'UPS not configured' }),
       fedex.isConfigured() ? fedex.getRates({ shipTo, packages }) : Promise.resolve({ rates: [], error: 'FedEx not configured' }),
+      usps.isConfigured() ? usps.getRates({ shipTo, packages }) : Promise.resolve({ rates: [], error: 'USPS not configured' }),
     ])
 
     const allRates: ShippingRate[] = []
@@ -189,10 +213,32 @@ export async function POST(request: NextRequest) {
       errors.push(`FedEx: ${fedexResult.reason}`)
     }
 
+    // Process USPS results
+    if (uspsResult.status === 'fulfilled') {
+      if (uspsResult.value.error) {
+        errors.push(`USPS: ${uspsResult.value.error}`)
+      }
+      for (const rate of uspsResult.value.rates) {
+        const estimatedDays = rate.deliveryDays || estimateTransitDays(rate.serviceCode, 'USPS')
+        allRates.push({
+          id: `usps-${rate.serviceCode}`,
+          carrier: 'USPS',
+          service: rate.serviceName,
+          serviceCode: rate.serviceCode,
+          price: rate.totalCharge,
+          currency: rate.currency || 'USD',
+          estimatedDays,
+          estimatedDelivery: formatDate(addBusinessDays(today, estimatedDays)),
+        })
+      }
+    } else {
+      errors.push(`USPS: ${uspsResult.reason}`)
+    }
+
     // If no rates at all, return error
     if (allRates.length === 0) {
       // If carriers aren't configured, return mock data for development
-      if (!ups.isConfigured() && !fedex.isConfigured()) {
+      if (!ups.isConfigured() && !fedex.isConfigured() && !usps.isConfigured()) {
         console.log('[Rates] No carriers configured, returning mock rates')
         const mockRates = generateMockRates(totalWeight, today)
         return NextResponse.json({
@@ -217,7 +263,7 @@ export async function POST(request: NextRequest) {
     // Sort by price ascending
     allRates.sort((a, b) => a.price - b.price)
 
-    console.log(`[Rates] Got ${allRates.length} rates (UPS: ${allRates.filter(r => r.carrier === 'UPS').length}, FedEx: ${allRates.filter(r => r.carrier === 'FedEx').length})`)
+    console.log(`[Rates] Got ${allRates.length} rates (UPS: ${allRates.filter(r => r.carrier === 'UPS').length}, FedEx: ${allRates.filter(r => r.carrier === 'FedEx').length}, USPS: ${allRates.filter(r => r.carrier === 'USPS').length})`)
 
     return NextResponse.json({
       success: true,
@@ -262,6 +308,18 @@ function estimateTransitDays(serviceCode: string, carrier: string): number {
     return fedexEstimates[serviceCode] || 5
   }
 
+  if (carrier === 'USPS') {
+    const uspsEstimates: Record<string, number> = {
+      PRIORITY_MAIL_EXPRESS: 1,
+      PRIORITY_MAIL: 3,
+      FIRST_CLASS_MAIL: 3,
+      USPS_GROUND_ADVANTAGE: 5,
+      PARCEL_SELECT: 7,
+      MEDIA_MAIL: 8,
+    }
+    return uspsEstimates[serviceCode] || 5
+  }
+
   return 5
 }
 
@@ -291,6 +349,16 @@ function generateMockRates(weight: number, today: Date): ShippingRate[] {
       estimatedDelivery: formatDate(addBusinessDays(today, 2)),
     },
     {
+      id: 'ups-01',
+      carrier: 'UPS',
+      service: 'UPS Next Day Air',
+      serviceCode: '01',
+      price: Math.round(39.99 * weightMultiplier * 100) / 100,
+      currency: 'USD',
+      estimatedDays: 1,
+      estimatedDelivery: formatDate(addBusinessDays(today, 1)),
+    },
+    {
       id: 'fedex-FEDEX_GROUND',
       carrier: 'FedEx',
       service: 'FedEx Ground',
@@ -309,6 +377,46 @@ function generateMockRates(weight: number, today: Date): ShippingRate[] {
       currency: 'USD',
       estimatedDays: 2,
       estimatedDelivery: formatDate(addBusinessDays(today, 2)),
+    },
+    {
+      id: 'fedex-PRIORITY_OVERNIGHT',
+      carrier: 'FedEx',
+      service: 'FedEx Priority Overnight',
+      serviceCode: 'PRIORITY_OVERNIGHT',
+      price: Math.round(42.99 * weightMultiplier * 100) / 100,
+      currency: 'USD',
+      estimatedDays: 1,
+      estimatedDelivery: formatDate(addBusinessDays(today, 1)),
+    },
+    {
+      id: 'usps-USPS_GROUND_ADVANTAGE',
+      carrier: 'USPS',
+      service: 'USPS Ground Advantage',
+      serviceCode: 'USPS_GROUND_ADVANTAGE',
+      price: Math.round(7.49 * weightMultiplier * 100) / 100,
+      currency: 'USD',
+      estimatedDays: 5,
+      estimatedDelivery: formatDate(addBusinessDays(today, 5)),
+    },
+    {
+      id: 'usps-PRIORITY_MAIL',
+      carrier: 'USPS',
+      service: 'USPS Priority Mail',
+      serviceCode: 'PRIORITY_MAIL',
+      price: Math.round(12.99 * weightMultiplier * 100) / 100,
+      currency: 'USD',
+      estimatedDays: 3,
+      estimatedDelivery: formatDate(addBusinessDays(today, 3)),
+    },
+    {
+      id: 'usps-PRIORITY_MAIL_EXPRESS',
+      carrier: 'USPS',
+      service: 'USPS Priority Mail Express',
+      serviceCode: 'PRIORITY_MAIL_EXPRESS',
+      price: Math.round(29.99 * weightMultiplier * 100) / 100,
+      currency: 'USD',
+      estimatedDays: 1,
+      estimatedDelivery: formatDate(addBusinessDays(today, 1)),
     },
   ]
 

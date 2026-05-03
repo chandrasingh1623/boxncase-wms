@@ -3,14 +3,21 @@ import { prisma } from '@/src/lib/db'
 import { Prisma, TransactionType } from '@/app/generated/prisma/client'
 import * as ups from '@/src/lib/carriers/ups'
 import * as fedex from '@/src/lib/carriers/fedex'
+import * as usps from '@/src/lib/carriers/usps'
 import { createFulfillment } from '@/src/lib/shopify'
 import { auth } from '@/src/lib/auth'
 
 interface PurchaseRequest {
   orderId: string
-  carrier: 'UPS' | 'FedEx'
+  carrier: 'UPS' | 'FedEx' | 'USPS'
   serviceCode: string
   serviceName?: string
+  customPackage?: {
+    weight?: number
+    length?: number
+    width?: number
+    height?: number
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -99,6 +106,22 @@ export async function POST(request: NextRequest) {
       height: maxHeight > 0 ? maxHeight : 6,
     }
 
+    // Override with custom package dimensions if provided
+    if (body.customPackage) {
+      if (body.customPackage.weight && body.customPackage.weight > 0) {
+        totalWeight = body.customPackage.weight
+      }
+      if (body.customPackage.length && body.customPackage.length > 0) {
+        boxDimensions.length = body.customPackage.length
+      }
+      if (body.customPackage.width && body.customPackage.width > 0) {
+        boxDimensions.width = body.customPackage.width
+      }
+      if (body.customPackage.height && body.customPackage.height > 0) {
+        boxDimensions.height = body.customPackage.height
+      }
+    }
+
     // Build ship-to address
     const shipTo = {
       name: order.customerName,
@@ -165,6 +188,25 @@ export async function POST(request: NextRequest) {
         if (result.error || !result.shipment) {
           return NextResponse.json(
             { error: result.error || 'Failed to create FedEx shipment' },
+            { status: 500 }
+          )
+        }
+        shipmentResult = result.shipment
+      }
+    } else if (body.carrier === 'USPS') {
+      if (!usps.isConfigured()) {
+        shipmentResult = generateMockShipment('USPS', body.serviceCode)
+      } else {
+        const result = await usps.createShipment({
+          serviceCode: body.serviceCode,
+          shipTo,
+          packages,
+          labelFormat: 'PDF',
+        })
+
+        if (result.error || !result.shipment) {
+          return NextResponse.json(
+            { error: result.error || 'Failed to create USPS shipment' },
             { status: 500 }
           )
         }
@@ -290,6 +332,8 @@ function generateMockShipment(
   let trackingNumber: string
   if (carrier === 'UPS') {
     trackingNumber = `1Z${random}${timestamp}`.substring(0, 18)
+  } else if (carrier === 'USPS') {
+    trackingNumber = `9400${Math.floor(Math.random() * 9000000000000000) + 1000000000000000}`.substring(0, 22)
   } else {
     trackingNumber = `${Math.floor(Math.random() * 9000000000000000) + 1000000000000000}`
   }
@@ -313,6 +357,9 @@ function getTrackingUrl(carrier: string, trackingNumber: string): string {
   }
   if (carrier === 'FedEx') {
     return `https://www.fedex.com/fedextrack/?trknbr=${trackingNumber}`
+  }
+  if (carrier === 'USPS') {
+    return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${trackingNumber}`
   }
   return ''
 }
