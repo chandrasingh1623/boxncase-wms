@@ -235,29 +235,17 @@ export async function POST(request: NextRequest) {
       errors.push(`USPS: ${uspsResult.reason}`)
     }
 
-    // If no rates at all, return error
+    // If no real rates returned, fall back to mock data
     if (allRates.length === 0) {
-      // If carriers aren't configured, return mock data for development
-      if (!ups.isConfigured() && !fedex.isConfigured() && !usps.isConfigured()) {
-        console.log('[Rates] No carriers configured, returning mock rates')
-        const mockRates = generateMockRates(totalWeight, today)
-        return NextResponse.json({
-          success: true,
-          rates: mockRates,
-          cheapestRate: mockRates[0],
-          mock: true,
-          errors: ['No carriers configured - using mock data'],
-        })
-      }
-
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Unable to get shipping rates',
-          details: errors,
-        },
-        { status: 500 }
-      )
+      console.log('[Rates] No live rates returned, falling back to mock rates. Errors:', errors)
+      const mockRates = generateMockRates(totalWeight, today)
+      return NextResponse.json({
+        success: true,
+        rates: mockRates,
+        cheapestRate: mockRates[0],
+        mock: true,
+        errors: errors.length > 0 ? errors : ['No carrier rates available - using mock data'],
+      })
     }
 
     // Sort by price ascending
