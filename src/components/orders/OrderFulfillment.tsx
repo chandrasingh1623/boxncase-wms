@@ -124,9 +124,9 @@ const statusConfig = {
 }
 
 const carrierLogos: Record<string, string> = {
-  UPS: '📦',
-  FedEx: '📮',
-  USPS: '✉️',
+  UPS: '',
+  FedEx: '',
+  USPS: '',
 }
 
 export function OrderFulfillment({
@@ -662,19 +662,14 @@ export function OrderFulfillment({
                     >
                       {isCheapest && (
                         <span className="absolute -top-2.5 left-4 px-2 py-0.5 bg-green-500 text-white text-xs font-semibold rounded">
-                          BEST PRICE
+                          Best Price
                         </span>
                       )}
 
                       <div className="flex items-start justify-between mb-3">
-                        <div>
-                          <span className="text-2xl mr-2">
-                            {carrierLogos[rate.carrier]}
-                          </span>
-                          <span className="font-semibold text-gray-900">
-                            {rate.carrier}
-                          </span>
-                        </div>
+                        <span className="font-semibold text-gray-900">
+                          {rate.carrier}
+                        </span>
                         <span className="text-2xl font-bold text-gray-900">
                           ${rate.price.toFixed(2)}
                         </span>
