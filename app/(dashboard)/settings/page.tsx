@@ -2,8 +2,7 @@ import { auth } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/db'
 import { redirect } from 'next/navigation'
 import { SettingsPageClient } from '@/src/components/settings/SettingsPageClient'
-import * as ups from '@/src/lib/carriers/ups'
-import * as fedex from '@/src/lib/carriers/fedex'
+import * as shipstation from '@/src/lib/shipstation'
 
 export default async function SettingsPage() {
   const session = await auth()
@@ -58,11 +57,8 @@ export default async function SettingsPage() {
 
   // Get carrier configuration status
   const carriersConfig = {
-    ups: {
-      configured: ups.isConfigured(),
-    },
-    fedex: {
-      configured: fedex.isConfigured(),
+    shipstation: {
+      configured: shipstation.isConfigured(),
     },
   }
 

@@ -31,8 +31,7 @@ interface SettingsPageClientProps {
   currentUserId: string
   users: User[]
   carriersConfig: {
-    ups: { configured: boolean }
-    fedex: { configured: boolean }
+    shipstation: { configured: boolean }
   }
   shopifyConfig: {
     configured: boolean
@@ -95,10 +94,8 @@ export function SettingsPageClient({
   const [webhookResult, setWebhookResult] = useState<string | null>(null)
 
   // Carrier test state
-  const [upsTestLoading, setUpsTestLoading] = useState(false)
-  const [upsTestResult, setUpsTestResult] = useState<{ success: boolean; message: string } | null>(null)
-  const [fedexTestLoading, setFedexTestLoading] = useState(false)
-  const [fedexTestResult, setFedexTestResult] = useState<{ success: boolean; message: string } | null>(null)
+  const [shipstationTestLoading, setShipstationTestLoading] = useState(false)
+  const [shipstationTestResult, setShipstationTestResult] = useState<{ success: boolean; message: string } | null>(null)
 
   // User management functions
   const openAddUserModal = () => {
@@ -297,54 +294,28 @@ export function SettingsPageClient({
     }
   }
 
-  // Carrier test functions
-  const handleTestUps = async () => {
-    setUpsTestLoading(true)
-    setUpsTestResult(null)
+  // Carrier test function
+  const handleTestShipStation = async () => {
+    setShipstationTestLoading(true)
+    setShipstationTestResult(null)
 
     try {
       const response = await fetch('/api/carriers/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ carrier: 'UPS' }),
       })
       const data = await response.json()
 
-      setUpsTestResult({
+      setShipstationTestResult({
         success: response.ok,
         message: response.ok
-          ? `Success! Got ${data.rateCount} rates`
+          ? `Connected! ${data.carrierCount} carrier${data.carrierCount !== 1 ? 's' : ''} configured`
           : data.error || 'Test failed',
       })
     } catch {
-      setUpsTestResult({ success: false, message: 'Test failed' })
+      setShipstationTestResult({ success: false, message: 'Test failed' })
     } finally {
-      setUpsTestLoading(false)
-    }
-  }
-
-  const handleTestFedex = async () => {
-    setFedexTestLoading(true)
-    setFedexTestResult(null)
-
-    try {
-      const response = await fetch('/api/carriers/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ carrier: 'FedEx' }),
-      })
-      const data = await response.json()
-
-      setFedexTestResult({
-        success: response.ok,
-        message: response.ok
-          ? `Success! Got ${data.rateCount} rates`
-          : data.error || 'Test failed',
-      })
-    } catch {
-      setFedexTestResult({ success: false, message: 'Test failed' })
-    } finally {
-      setFedexTestLoading(false)
+      setShipstationTestLoading(false)
     }
   }
 
@@ -570,72 +541,35 @@ export function SettingsPageClient({
             </div>
           </div>
           <div className="p-6 space-y-6">
-            {/* UPS */}
+            {/* ShipStation */}
             <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
               <div className="flex items-center gap-4">
-                {carriersConfig.ups.configured ? (
+                {carriersConfig.shipstation.configured ? (
                   <CheckCircle className="h-5 w-5 text-green-500" />
                 ) : (
                   <XCircle className="h-5 w-5 text-red-500" />
                 )}
                 <div>
-                  <p className="text-sm font-medium text-gray-900">UPS</p>
+                  <p className="text-sm font-medium text-gray-900">ShipStation</p>
                   <p className="text-sm text-gray-500">
-                    {carriersConfig.ups.configured
-                      ? 'Configured'
-                      : 'Not configured - set UPS_CLIENT_ID, UPS_CLIENT_SECRET, UPS_ACCOUNT_NUMBER'}
+                    {carriersConfig.shipstation.configured
+                      ? 'Configured — carriers managed in ShipStation dashboard'
+                      : 'Not configured — set SHIPSTATION_API_KEY'}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                {upsTestResult && (
-                  <span className={`text-sm ${upsTestResult.success ? 'text-green-600' : 'text-red-600'}`}>
-                    {upsTestResult.message}
+                {shipstationTestResult && (
+                  <span className={`text-sm ${shipstationTestResult.success ? 'text-green-600' : 'text-red-600'}`}>
+                    {shipstationTestResult.message}
                   </span>
                 )}
                 <button
-                  onClick={handleTestUps}
-                  disabled={upsTestLoading || !carriersConfig.ups.configured}
+                  onClick={handleTestShipStation}
+                  disabled={shipstationTestLoading || !carriersConfig.shipstation.configured}
                   className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
-                  {upsTestLoading ? (
-                    <RefreshCw className="h-4 w-4 animate-spin" />
-                  ) : (
-                    'Test Connection'
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* FedEx */}
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-              <div className="flex items-center gap-4">
-                {carriersConfig.fedex.configured ? (
-                  <CheckCircle className="h-5 w-5 text-green-500" />
-                ) : (
-                  <XCircle className="h-5 w-5 text-red-500" />
-                )}
-                <div>
-                  <p className="text-sm font-medium text-gray-900">FedEx</p>
-                  <p className="text-sm text-gray-500">
-                    {carriersConfig.fedex.configured
-                      ? 'Configured'
-                      : 'Not configured - set FEDEX_CLIENT_ID, FEDEX_CLIENT_SECRET, FEDEX_ACCOUNT_NUMBER'}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                {fedexTestResult && (
-                  <span className={`text-sm ${fedexTestResult.success ? 'text-green-600' : 'text-red-600'}`}>
-                    {fedexTestResult.message}
-                  </span>
-                )}
-                <button
-                  onClick={handleTestFedex}
-                  disabled={fedexTestLoading || !carriersConfig.fedex.configured}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  {fedexTestLoading ? (
+                  {shipstationTestLoading ? (
                     <RefreshCw className="h-4 w-4 animate-spin" />
                   ) : (
                     'Test Connection'

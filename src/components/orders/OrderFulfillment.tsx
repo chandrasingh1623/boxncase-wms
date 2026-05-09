@@ -86,7 +86,8 @@ interface Order {
 
 interface ShippingRate {
   id: string
-  carrier: 'UPS' | 'FedEx' | 'USPS'
+  rateId: string
+  carrier: string
   service: string
   serviceCode: string
   price: number
@@ -223,17 +224,16 @@ export function OrderFulfillment({
     setError(null)
 
     try {
-      // Call the unified purchase API that handles everything:
-      // - Creates shipment with carrier
-      // - Generates label
+      // Call the purchase API that handles everything:
+      // - Purchases label via ShipStation
       // - Decrements inventory
       // - Marks order as shipped
-      // - Creates fulfillment in Shopify
       const response = await fetch('/api/shipping/purchase', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderId: order.id,
+          rateId: rate.rateId,
           carrier: rate.carrier,
           serviceCode: rate.serviceCode,
           serviceName: rate.service,

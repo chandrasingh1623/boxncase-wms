@@ -1,16 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { auth } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/db'
-import * as ups from '@/src/lib/carriers/ups'
-import * as fedex from '@/src/lib/carriers/fedex'
+import * as shipstation from '@/src/lib/shipstation'
 
-interface TestRequest {
-  carrier: 'UPS' | 'FedEx'
-}
-
-export async function POST(request: NextRequest) {
+export async function POST() {
   try {
-    // Check authentication and admin role
     const session = await auth()
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -25,86 +19,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    const body: TestRequest = await request.json()
-
-    if (!body.carrier) {
-      return NextResponse.json({ error: 'Carrier is required' }, { status: 400 })
+    if (!shipstation.isConfigured()) {
+      return NextResponse.json(
+        { error: 'ShipStation is not configured — set SHIPSTATION_API_KEY' },
+        { status: 400 }
+      )
     }
 
-    // Sample test shipment for rate lookup
-    const testShipTo = {
-      city: 'New York',
-      state: 'NY',
-      postalCode: '10001',
-      countryCode: 'US',
+    const result = await shipstation.testConnection()
+
+    if (!result.success) {
+      return NextResponse.json({ error: result.error }, { status: 500 })
     }
 
-    const testPackages = [
-      {
-        weight: 2,
-        length: 10,
-        width: 8,
-        height: 4,
-      },
-    ]
-
-    if (body.carrier === 'UPS') {
-      if (!ups.isConfigured()) {
-        return NextResponse.json(
-          { error: 'UPS is not configured' },
-          { status: 400 }
-        )
-      }
-
-      const result = await ups.getRates({
-        shipTo: testShipTo,
-        packages: testPackages,
-      })
-
-      if (result.error) {
-        return NextResponse.json({ error: result.error }, { status: 500 })
-      }
-
-      return NextResponse.json({
-        success: true,
-        carrier: 'UPS',
-        rateCount: result.rates.length,
-        rates: result.rates.map((r) => ({
-          service: r.serviceName,
-          price: r.totalCharge,
-        })),
-      })
-    }
-
-    if (body.carrier === 'FedEx') {
-      if (!fedex.isConfigured()) {
-        return NextResponse.json(
-          { error: 'FedEx is not configured' },
-          { status: 400 }
-        )
-      }
-
-      const result = await fedex.getRates({
-        shipTo: testShipTo,
-        packages: testPackages,
-      })
-
-      if (result.error) {
-        return NextResponse.json({ error: result.error }, { status: 500 })
-      }
-
-      return NextResponse.json({
-        success: true,
-        carrier: 'FedEx',
-        rateCount: result.rates.length,
-        rates: result.rates.map((r) => ({
-          service: r.serviceName,
-          price: r.totalCharge,
-        })),
-      })
-    }
-
-    return NextResponse.json({ error: 'Invalid carrier' }, { status: 400 })
+    return NextResponse.json({
+      success: true,
+      carrier: 'ShipStation',
+      carriers: result.carriers,
+      carrierCount: result.carriers?.length || 0,
+    })
   } catch (error) {
     console.error('[Carrier Test] Error:', error)
     const message = error instanceof Error ? error.message : 'Unknown error'
