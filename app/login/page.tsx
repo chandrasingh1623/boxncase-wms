@@ -1,13 +1,24 @@
 import { Suspense } from 'react'
+import Image from 'next/image'
 import { LoginForm } from '@/src/components/auth/LoginForm'
 
 export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100">
       <div className="w-full max-w-md p-8 bg-white rounded-lg shadow-md">
-        <h1 className="text-3xl font-bold text-center text-gray-900 mb-8">
-          BoxNCase WMS
-        </h1>
+        <div className="flex flex-col items-center mb-8">
+          <Image
+            src="/boxncase-logo.png"
+            alt="BoxNCase"
+            width={200}
+            height={100}
+            className="object-contain"
+            priority
+          />
+          <p className="mt-3 text-sm font-medium tracking-wide text-gray-500">
+            Warehouse Management System
+          </p>
+        </div>
         <Suspense fallback={<LoginFormSkeleton />}>
           <LoginForm />
         </Suspense>
