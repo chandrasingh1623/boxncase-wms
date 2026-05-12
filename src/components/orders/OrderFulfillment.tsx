@@ -19,6 +19,8 @@ import {
   PauseCircle,
   XOctagon,
   PlayCircle,
+  Ban,
+  RotateCcw,
 } from 'lucide-react'
 import {
   putOrderOnHold,
@@ -151,6 +153,7 @@ export function OrderFulfillment({
   const [customLength, setCustomLength] = useState<string>('')
   const [customWidth, setCustomWidth] = useState<string>('')
   const [customHeight, setCustomHeight] = useState<string>('')
+  const [voidingShipment, setVoidingShipment] = useState<string | null>(null)
 
   // Check stock status
   const stockIssues = order.items.filter(
@@ -318,6 +321,44 @@ export function OrderFulfillment({
     } finally {
       setActionLoading(null)
     }
+  }
+
+  const handleVoidLabel = async (shipmentId: string) => {
+    if (!confirm('Are you sure you want to void this label? The shipment will be cancelled and inventory restored.')) return
+
+    setVoidingShipment(shipmentId)
+    setError(null)
+
+    try {
+      const response = await fetch('/api/shipping/void', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ shipmentId }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to void label')
+      }
+
+      // Reset shipping UI state so user can reship
+      setShipSuccess(null)
+      setRates([])
+      router.refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to void label')
+    } finally {
+      setVoidingShipment(null)
+    }
+  }
+
+  const handleReship = () => {
+    // Reset shipping UI so the user can get fresh rates and ship again
+    setShipSuccess(null)
+    setRates([])
+    setRatesError(null)
+    setError(null)
   }
 
   const status = statusConfig[order.status]
@@ -743,7 +784,7 @@ export function OrderFulfillment({
                       {shipment.shippedBy}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right space-y-2">
                     <p className="text-lg font-semibold text-gray-900">
                       ${parseFloat(shipment.shipmentCost).toFixed(2)}
                     </p>
@@ -752,12 +793,33 @@ export function OrderFulfillment({
                         href={shipment.labelUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 mt-2 text-sm text-blue-600 hover:text-blue-800"
+                        className="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800"
                       >
                         <Printer className="h-4 w-4" />
                         Print Label
                       </a>
                     )}
+                    <div className="flex items-center gap-2 justify-end">
+                      <button
+                        onClick={() => handleVoidLabel(shipment.id)}
+                        disabled={voidingShipment !== null}
+                        className="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {voidingShipment === shipment.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Ban className="h-4 w-4" />
+                        )}
+                        Cancel Label
+                      </button>
+                      <button
+                        onClick={handleReship}
+                        className="inline-flex items-center gap-1 text-sm text-orange-600 hover:text-orange-800"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                        Reship
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

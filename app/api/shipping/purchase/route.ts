@@ -90,6 +90,7 @@ export async function POST(request: NextRequest) {
     }
 
     const shipmentResult = {
+      labelId: result.label.labelId,
       trackingNumber: result.label.trackingNumber,
       labelUrl: result.label.labelPdfUrl || result.label.labelDownloadUrl,
       labelFormat: 'PDF',
@@ -110,6 +111,7 @@ export async function POST(request: NextRequest) {
           service: shipmentResult.service,
           trackingNumber: shipmentResult.trackingNumber,
           labelUrl: shipmentResult.labelUrl,
+          labelData: shipmentResult.labelId, // Store ShipStation label_id for voiding
           labelFormat: shipmentResult.labelFormat,
           shipmentCost: new Prisma.Decimal(shipmentResult.cost),
           shippedByUserId: userId,

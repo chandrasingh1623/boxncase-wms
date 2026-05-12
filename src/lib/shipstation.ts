@@ -337,6 +337,7 @@ interface ShipStationLabelResponse {
 }
 
 export interface LabelResult {
+  labelId: string
   trackingNumber: string
   labelDownloadUrl: string
   labelPdfUrl: string
@@ -377,6 +378,7 @@ export async function createLabelFromRate(
 
     return {
       label: {
+        labelId: response.label_id,
         trackingNumber: response.tracking_number,
         labelDownloadUrl: response.label_download.href,
         labelPdfUrl: response.label_download.pdf,
@@ -392,6 +394,45 @@ export async function createLabelFromRate(
       error instanceof Error ? error.message : 'Unknown ShipStation error'
     console.error('[ShipStation] Failed to purchase label:', message)
     return { error: message }
+  }
+}
+
+// ============================================================================
+// Void Label — PUT /v2/labels/{label_id}/void
+// ============================================================================
+
+interface ShipStationVoidResponse {
+  approved: boolean
+  message: string
+}
+
+/**
+ * Void (cancel) a previously purchased shipping label.
+ *
+ * PUT /v2/labels/{label_id}/void
+ */
+export async function voidLabel(
+  labelId: string
+): Promise<{ approved: boolean; message: string; error?: string }> {
+  try {
+    console.log(`[ShipStation] Voiding label ${labelId}...`)
+
+    const response = await apiRequest<ShipStationVoidResponse>(
+      `/v2/labels/${labelId}/void`,
+      { method: 'PUT' }
+    )
+
+    console.log(`[ShipStation] Void result: ${response.message}`)
+
+    return {
+      approved: response.approved,
+      message: response.message,
+    }
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Unknown ShipStation error'
+    console.error('[ShipStation] Failed to void label:', message)
+    return { approved: false, message: '', error: message }
   }
 }
 
