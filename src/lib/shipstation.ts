@@ -100,17 +100,17 @@ interface ShipStationDimensions {
 }
 
 interface ShipStationRatesRequest {
+  rate_options: {
+    carrier_ids: string[]
+  }
   shipment: {
+    validate_address?: string
     ship_from: ShipStationAddress
     ship_to: ShipStationAddress
     packages: Array<{
       weight: ShipStationWeight
       dimensions?: ShipStationDimensions
     }>
-  }
-  rate_options?: {
-    carrier_ids?: string[]
-    service_codes?: string[]
   }
 }
 
@@ -209,8 +209,22 @@ export async function getRates(params: {
   dimensions?: { length: number; width: number; height: number } // inches
 }): Promise<{ rates: RateResult[]; error?: string }> {
   try {
+    // Fetch all configured carrier IDs (required by the rates endpoint)
+    const carriersResponse = await apiRequest<ShipStationCarriersResponse>('/v2/carriers')
+    const carrierIds = carriersResponse.carriers.map((c) => c.carrier_id)
+
+    if (carrierIds.length === 0) {
+      return { rates: [], error: 'No carriers configured in ShipStation. Add carriers in your ShipStation dashboard.' }
+    }
+
+    console.log(`[ShipStation] Found ${carrierIds.length} carriers: ${carrierIds.join(', ')}`)
+
     const requestBody: ShipStationRatesRequest = {
+      rate_options: {
+        carrier_ids: carrierIds,
+      },
       shipment: {
+        validate_address: 'no_validation',
         ship_from: {
           name: params.shipFrom.name || 'Warehouse',
           address_line1: params.shipFrom.address1 || undefined,
@@ -251,7 +265,7 @@ export async function getRates(params: {
       },
     }
 
-    console.log('[ShipStation] Requesting rates...')
+    console.log('[ShipStation] Requesting rates...', JSON.stringify(requestBody, null, 2))
 
     const response = await apiRequest<ShipStationRatesResponse>(
       '/v2/rates',
@@ -293,8 +307,15 @@ export async function getRates(params: {
     console.log(`[ShipStation] Got ${rates.length} rates`)
     return { rates: rates.sort((a, b) => a.price - b.price) }
   } catch (error) {
-    const message =
+    let message =
       error instanceof Error ? error.message : 'Unknown ShipStation error'
+    // Include ShipStation error details if available
+    if (error instanceof ShipStationError && error.details) {
+      const details = typeof error.details === 'string'
+        ? error.details
+        : JSON.stringify(error.details)
+      message = `${message} — ${details}`
+    }
     console.error('[ShipStation] Failed to get rates:', message)
     return { rates: [], error: message }
   }
