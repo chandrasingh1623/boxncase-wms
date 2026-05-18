@@ -54,6 +54,37 @@ function formatDate(date: Date): string {
   })
 }
 
+/**
+ * Convert full country names to 2-letter ISO codes.
+ * ShipStation requires exactly 2-character country codes.
+ */
+function toCountryCode(country: string | null | undefined): string {
+  if (!country) return 'US'
+  const trimmed = country.trim()
+  // Already a 2-letter code
+  if (trimmed.length === 2) return trimmed.toUpperCase()
+  // Common full names
+  const map: Record<string, string> = {
+    'united states': 'US',
+    'united states of america': 'US',
+    'usa': 'US',
+    'canada': 'CA',
+    'united kingdom': 'GB',
+    'great britain': 'GB',
+    'australia': 'AU',
+    'mexico': 'MX',
+    'france': 'FR',
+    'germany': 'DE',
+    'japan': 'JP',
+    'china': 'CN',
+    'india': 'IN',
+    'brazil': 'BR',
+    'spain': 'ES',
+    'italy': 'IT',
+  }
+  return map[trimmed.toLowerCase()] || 'US'
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body: RateRequest = await request.json()
@@ -154,21 +185,22 @@ export async function POST(request: NextRequest) {
     const result = await shipstation.getRates({
       shipFrom: {
         name: process.env.WAREHOUSE_NAME || 'Warehouse',
+        phone: process.env.WAREHOUSE_PHONE || '0000000000',
         address1: process.env.WAREHOUSE_ADDRESS1 || undefined,
         city: process.env.WAREHOUSE_CITY || undefined,
         state: process.env.WAREHOUSE_STATE || undefined,
         postalCode: warehouseZip,
-        countryCode: process.env.WAREHOUSE_COUNTRY || 'US',
-        phone: process.env.WAREHOUSE_PHONE || undefined,
+        countryCode: toCountryCode(process.env.WAREHOUSE_COUNTRY),
       },
       shipTo: {
         name: order.customerName,
+        phone: '0000000000',
         address1: order.shippingAddress1,
         address2: order.shippingAddress2 || undefined,
         city: order.shippingCity,
         state: order.shippingState,
         postalCode: order.shippingZip,
-        countryCode: order.shippingCountry,
+        countryCode: toCountryCode(order.shippingCountry),
       },
       weight: totalWeight,
       dimensions: boxDimensions,

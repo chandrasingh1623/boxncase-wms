@@ -198,6 +198,7 @@ export async function getRates(params: {
   }
   shipTo: {
     name?: string
+    phone?: string
     address1?: string
     address2?: string
     city?: string
@@ -227,15 +228,16 @@ export async function getRates(params: {
         validate_address: 'no_validation',
         ship_from: {
           name: params.shipFrom.name || 'Warehouse',
+          phone: params.shipFrom.phone || '0000000000',
           address_line1: params.shipFrom.address1 || undefined,
           city_locality: params.shipFrom.city || undefined,
           state_province: params.shipFrom.state || undefined,
           postal_code: params.shipFrom.postalCode,
           country_code: params.shipFrom.countryCode || 'US',
-          phone: params.shipFrom.phone || undefined,
         },
         ship_to: {
           name: params.shipTo.name || 'Customer',
+          phone: params.shipTo.phone || '0000000000',
           address_line1: params.shipTo.address1 || undefined,
           address_line2: params.shipTo.address2 || undefined,
           city_locality: params.shipTo.city || undefined,
