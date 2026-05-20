@@ -61,9 +61,7 @@ function formatDate(date: Date): string {
 function toCountryCode(country: string | null | undefined): string {
   if (!country) return 'US'
   const trimmed = country.trim()
-  // Already a 2-letter code
   if (trimmed.length === 2) return trimmed.toUpperCase()
-  // Common full names
   const map: Record<string, string> = {
     'united states': 'US',
     'united states of america': 'US',
@@ -83,6 +81,34 @@ function toCountryCode(country: string | null | undefined): string {
     'italy': 'IT',
   }
   return map[trimmed.toLowerCase()] || 'US'
+}
+
+/**
+ * Convert full US state names to 2-letter abbreviations.
+ * ShipStation requires 2-character state codes for US addresses.
+ */
+function toStateCode(state: string | null | undefined): string {
+  if (!state) return ''
+  const trimmed = state.trim()
+  if (trimmed.length === 2) return trimmed.toUpperCase()
+  const map: Record<string, string> = {
+    'alabama': 'AL', 'alaska': 'AK', 'arizona': 'AZ', 'arkansas': 'AR',
+    'california': 'CA', 'colorado': 'CO', 'connecticut': 'CT', 'delaware': 'DE',
+    'florida': 'FL', 'georgia': 'GA', 'hawaii': 'HI', 'idaho': 'ID',
+    'illinois': 'IL', 'indiana': 'IN', 'iowa': 'IA', 'kansas': 'KS',
+    'kentucky': 'KY', 'louisiana': 'LA', 'maine': 'ME', 'maryland': 'MD',
+    'massachusetts': 'MA', 'michigan': 'MI', 'minnesota': 'MN', 'mississippi': 'MS',
+    'missouri': 'MO', 'montana': 'MT', 'nebraska': 'NE', 'nevada': 'NV',
+    'new hampshire': 'NH', 'new jersey': 'NJ', 'new mexico': 'NM', 'new york': 'NY',
+    'north carolina': 'NC', 'north dakota': 'ND', 'ohio': 'OH', 'oklahoma': 'OK',
+    'oregon': 'OR', 'pennsylvania': 'PA', 'rhode island': 'RI', 'south carolina': 'SC',
+    'south dakota': 'SD', 'tennessee': 'TN', 'texas': 'TX', 'utah': 'UT',
+    'vermont': 'VT', 'virginia': 'VA', 'washington': 'WA', 'west virginia': 'WV',
+    'wisconsin': 'WI', 'wyoming': 'WY', 'district of columbia': 'DC',
+    'puerto rico': 'PR', 'guam': 'GU', 'virgin islands': 'VI',
+    'american samoa': 'AS', 'northern mariana islands': 'MP',
+  }
+  return map[trimmed.toLowerCase()] || trimmed
 }
 
 export async function POST(request: NextRequest) {
@@ -188,7 +214,7 @@ export async function POST(request: NextRequest) {
         phone: process.env.WAREHOUSE_PHONE || '0000000000',
         address1: process.env.WAREHOUSE_ADDRESS1 || undefined,
         city: process.env.WAREHOUSE_CITY || undefined,
-        state: process.env.WAREHOUSE_STATE || undefined,
+        state: toStateCode(process.env.WAREHOUSE_STATE),
         postalCode: warehouseZip,
         countryCode: toCountryCode(process.env.WAREHOUSE_COUNTRY),
       },
@@ -198,7 +224,7 @@ export async function POST(request: NextRequest) {
         address1: order.shippingAddress1,
         address2: order.shippingAddress2 || undefined,
         city: order.shippingCity,
-        state: order.shippingState,
+        state: toStateCode(order.shippingState),
         postalCode: order.shippingZip,
         countryCode: toCountryCode(order.shippingCountry),
       },
