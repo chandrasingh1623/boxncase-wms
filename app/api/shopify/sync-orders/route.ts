@@ -48,8 +48,14 @@ export async function POST() {
     let lineItemsUpdated = 0
     const errors: string[] = []
 
+    const tenantId = session.user.tenantId
+    if (!tenantId) {
+      return NextResponse.json({ error: 'No tenant context' }, { status: 403 })
+    }
+
     // Build a map of SKU -> Product ID for linking
     const products = await prisma.product.findMany({
+      where: { tenantId },
       select: { id: true, sku: true },
     })
     const skuToProductId = new Map(products.map((p) => [p.sku.toLowerCase(), p.id]))
@@ -73,9 +79,9 @@ export async function POST() {
             ? `${shopifyOrder.shipping_address.first_name} ${shopifyOrder.shipping_address.last_name}`.trim()
             : 'Unknown'
 
-        // Check if order exists
-        const existingOrder = await prisma.order.findUnique({
-          where: { shopifyOrderId },
+        // Check if order exists in this tenant
+        const existingOrder = await prisma.order.findFirst({
+          where: { tenantId, shopifyOrderId },
         })
 
         const orderData = {
@@ -106,7 +112,7 @@ export async function POST() {
           updated++
         } else {
           const newOrder = await prisma.order.create({
-            data: orderData,
+            data: { ...orderData, tenantId },
           })
           orderId = newOrder.id
           created++
@@ -122,6 +128,7 @@ export async function POST() {
             : null
 
           const lineItemData = {
+            tenantId,
             orderId,
             productId,
             shopifyLineItemId,
@@ -133,7 +140,7 @@ export async function POST() {
 
           // Check if line item exists
           const existingLineItem = await prisma.orderItem.findFirst({
-            where: { shopifyLineItemId },
+            where: { tenantId, shopifyLineItemId },
           })
 
           if (existingLineItem) {

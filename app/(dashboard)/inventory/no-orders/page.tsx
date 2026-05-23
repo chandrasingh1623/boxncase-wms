@@ -1,4 +1,5 @@
 import { prisma } from '@/src/lib/db'
+import { getTenantContext } from '@/src/lib/tenant'
 import { DeadStockClient } from '@/src/components/DeadStockClient'
 
 interface DeadStockRow {
@@ -12,6 +13,8 @@ interface DeadStockRow {
 }
 
 export default async function DeadStockPage() {
+  const { tenantId } = await getTenantContext()
+
   // Raw SQL: LEFT JOIN Product → OrderItem → Order to get last order date and avg price
   const results: {
     id: string
@@ -31,7 +34,7 @@ export default async function DeadStockPage() {
     FROM "Product" p
     LEFT JOIN "OrderItem" oi ON oi."productId" = p.id
     LEFT JOIN "Order" o ON o.id = oi."orderId"
-    WHERE p."currentStock" > 0
+    WHERE p."currentStock" > 0 AND p."tenantId" = ${tenantId}
     GROUP BY p.id, p.name, p.sku, p."currentStock"
     ORDER BY p."currentStock" DESC
   `

@@ -73,8 +73,15 @@ interface ShopifyWebhookOrder {
   }>
 }
 
+// Resolve tenant for webhook (no session available)
+async function getWebhookTenantId(): Promise<string> {
+  const tenantId = process.env.DEFAULT_TENANT_ID || 'default-tenant'
+  return tenantId
+}
+
 // Process order webhook (create or update)
 async function processOrderWebhook(order: ShopifyWebhookOrder, topic: string) {
+  const tenantId = await getWebhookTenantId()
   const shopifyOrderId = order.id.toString()
   const isCancelled = !!order.cancelled_at || order.financial_status === 'voided'
 
@@ -108,14 +115,14 @@ async function processOrderWebhook(order: ShopifyWebhookOrder, topic: string) {
   // Build a map of SKU -> Product ID for linking
   const skus = order.line_items.map((li) => li.sku).filter(Boolean)
   const products = await prisma.product.findMany({
-    where: { sku: { in: skus } },
+    where: { tenantId, sku: { in: skus } },
     select: { id: true, sku: true },
   })
   const skuToProductId = new Map(products.map((p) => [p.sku.toLowerCase(), p.id]))
 
   // Check if order exists
-  const existingOrder = await prisma.order.findUnique({
-    where: { shopifyOrderId },
+  const existingOrder = await prisma.order.findFirst({
+    where: { tenantId, shopifyOrderId },
   })
 
   if (existingOrder) {
@@ -133,6 +140,7 @@ async function processOrderWebhook(order: ShopifyWebhookOrder, topic: string) {
         : null
 
       const lineItemData = {
+        tenantId,
         orderId: existingOrder.id,
         productId,
         shopifyLineItemId,
@@ -155,7 +163,7 @@ async function processOrderWebhook(order: ShopifyWebhookOrder, topic: string) {
   } else {
     // Create new order with line items
     const newOrder = await prisma.order.create({
-      data: orderData,
+      data: { ...orderData, tenantId },
     })
 
     // Create line items
@@ -166,6 +174,7 @@ async function processOrderWebhook(order: ShopifyWebhookOrder, topic: string) {
 
       await prisma.orderItem.create({
         data: {
+          tenantId,
           orderId: newOrder.id,
           productId,
           shopifyLineItemId: lineItem.id.toString(),

@@ -4,6 +4,7 @@ import { useState, useEffect, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Search, Plus, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { useTenant } from './TenantProvider'
 
 interface Product {
   id: string
@@ -41,6 +42,7 @@ const STATUS_OPTIONS = [
 ]
 
 export function ProductsTable({ products, page, totalPages, totalCount, search, status }: ProductsTableProps) {
+  const { slug } = useTenant()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [isPending, startTransition] = useTransition()
@@ -66,7 +68,7 @@ export function ProductsTable({ products, page, totalPages, totalCount, search, 
       }
     }
     startTransition(() => {
-      router.push(`/inventory?${params.toString()}`)
+      router.push(`/${slug}/inventory?${params.toString()}`)
     })
   }
 
@@ -105,7 +107,7 @@ export function ProductsTable({ products, page, totalPages, totalCount, search, 
           </p>
         </div>
         <Link
-          href="/inventory/products/new"
+          href={`/${slug}/inventory/products/new`}
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
         >
           <Plus className="h-4 w-4" />
@@ -189,7 +191,7 @@ export function ProductsTable({ products, page, totalPages, totalCount, search, 
                       >
                         <td className="px-4 py-3">
                           <Link
-                            href={`/inventory/products/${product.id}`}
+                            href={`/${slug}/inventory/products/${product.id}`}
                             className="font-medium text-gray-900 hover:text-blue-600"
                           >
                             {product.sku}
@@ -197,7 +199,7 @@ export function ProductsTable({ products, page, totalPages, totalCount, search, 
                         </td>
                         <td className="px-4 py-3">
                           <Link
-                            href={`/inventory/products/${product.id}`}
+                            href={`/${slug}/inventory/products/${product.id}`}
                             className="text-gray-700 hover:text-blue-600"
                           >
                             {product.name}

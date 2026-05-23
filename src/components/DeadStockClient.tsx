@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Archive, Package, DollarSign } from 'lucide-react'
+import { useTenant } from './TenantProvider'
 
 interface DeadStockRow {
   id: string
@@ -21,6 +22,7 @@ interface DeadStockClientProps {
 type Filter = 'never' | '30days' | '60days' | '90days'
 
 export function DeadStockClient({ products }: DeadStockClientProps) {
+  const { slug } = useTenant()
   const [filter, setFilter] = useState<Filter>('never')
 
   const filteredProducts = products.filter((p) => {
@@ -151,13 +153,13 @@ export function DeadStockClient({ products }: DeadStockClientProps) {
                     <td className="px-4 py-3 text-sm">
                       <div className="flex gap-2">
                         <Link
-                          href={`/inventory/products/${product.id}`}
+                          href={`/${slug}/inventory/products/${product.id}`}
                           className="text-blue-600 hover:text-blue-800"
                         >
                           View
                         </Link>
                         <Link
-                          href={`/inventory/products/${product.id}`}
+                          href={`/${slug}/inventory/products/${product.id}`}
                           className="text-gray-600 hover:text-gray-800"
                         >
                           Adjust

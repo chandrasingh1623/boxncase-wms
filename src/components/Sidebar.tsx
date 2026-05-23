@@ -39,9 +39,10 @@ interface SidebarProps {
   isOpen: boolean
   onClose: () => void
   expirationAlertCount?: number
+  tenantSlug: string
 }
 
-export function Sidebar({ userRole, isOpen, onClose, expirationAlertCount = 0 }: SidebarProps) {
+export function Sidebar({ userRole, isOpen, onClose, expirationAlertCount = 0, tenantSlug }: SidebarProps) {
   const pathname = usePathname()
 
   const filteredNavItems = navItems.filter(
@@ -93,21 +94,29 @@ export function Sidebar({ userRole, isOpen, onClose, expirationAlertCount = 0 }:
           {/* Navigation */}
           <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
             {filteredNavItems.map((item) => {
+              const prefixedHref = item.href === '/'
+                ? `/${tenantSlug}`
+                : `/${tenantSlug}${item.href}`
+
               // Check if there's a more specific route that matches
               const hasMoreSpecificMatch = filteredNavItems.some(
-                (other) =>
-                  other.href !== item.href &&
-                  other.href.startsWith(item.href) &&
-                  pathname.startsWith(other.href)
+                (other) => {
+                  const otherPrefixed = other.href === '/'
+                    ? `/${tenantSlug}`
+                    : `/${tenantSlug}${other.href}`
+                  return otherPrefixed !== prefixedHref &&
+                    otherPrefixed.startsWith(prefixedHref) &&
+                    pathname.startsWith(otherPrefixed)
+                }
               )
               const isActive =
-                pathname === item.href ||
-                (item.href !== '/' && pathname.startsWith(item.href) && !hasMoreSpecificMatch)
+                pathname === prefixedHref ||
+                (item.href !== '/' && pathname.startsWith(prefixedHref) && !hasMoreSpecificMatch)
 
               return (
                 <Link
                   key={item.name}
-                  href={item.href}
+                  href={prefixedHref}
                   onClick={onClose}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                     isActive

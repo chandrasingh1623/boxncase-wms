@@ -7,6 +7,8 @@ import { authConfig } from './auth.config'
 declare module 'next-auth' {
   interface User {
     role: 'ADMIN' | 'EMPLOYEE'
+    tenantId: string
+    tenantSlug: string
   }
   interface Session {
     user: {
@@ -14,6 +16,8 @@ declare module 'next-auth' {
       name: string
       email: string
       role: 'ADMIN' | 'EMPLOYEE'
+      tenantId: string
+      tenantSlug: string
     }
   }
 }
@@ -22,6 +26,8 @@ declare module '@auth/core/jwt' {
   interface JWT {
     id: string
     role: 'ADMIN' | 'EMPLOYEE'
+    tenantId: string
+    tenantSlug: string
   }
 }
 
@@ -42,8 +48,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const email = credentials.email as string
         const password = credentials.password as string
 
-        const user = await prisma.user.findUnique({
+        const user = await prisma.user.findFirst({
           where: { email },
+          include: { tenant: { select: { id: true, slug: true } } },
         })
 
         if (!user) {
@@ -61,6 +68,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           name: user.name,
           email: user.email,
           role: user.role,
+          tenantId: user.tenant.id,
+          tenantSlug: user.tenant.slug,
         }
       },
     }),

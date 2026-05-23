@@ -1,11 +1,11 @@
 import Link from 'next/link'
 import { prisma } from '@/src/lib/db'
+import { getTenantContext } from '@/src/lib/tenant'
 import {
   ShoppingCart,
   Send,
   AlertTriangle,
   PackageX,
-  RefreshCw,
   PackagePlus,
   List,
   Clock,
@@ -52,6 +52,8 @@ const statusConfig: Record<string, { label: string; className: string }> = {
 }
 
 export default async function DashboardPage() {
+  const { tenantId, tenantSlug } = await getTenantContext()
+
   // Get today's date range for "Shipped Today"
   const todayStart = new Date()
   todayStart.setHours(0, 0, 0, 0)
@@ -71,11 +73,12 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     // Pending orders
     prisma.order.count({
-      where: { status: 'PENDING' },
+      where: { tenantId, status: 'PENDING' },
     }),
     // Shipped today
     prisma.shipment.count({
       where: {
+        tenantId,
         createdAt: {
           gte: todayStart,
           lte: todayEnd,
@@ -85,6 +88,7 @@ export default async function DashboardPage() {
     // Low stock (at or below threshold but not zero)
     prisma.product.count({
       where: {
+        tenantId,
         currentStock: { gt: 0 },
         AND: {
           currentStock: { lte: prisma.product.fields.lowStockThreshold },
@@ -93,10 +97,11 @@ export default async function DashboardPage() {
     }),
     // Out of stock
     prisma.product.count({
-      where: { currentStock: 0 },
+      where: { tenantId, currentStock: 0 },
     }),
     // Recent orders (last 10)
     prisma.order.findMany({
+      where: { tenantId },
       orderBy: { createdAt: 'desc' },
       take: 10,
       select: {
@@ -110,6 +115,7 @@ export default async function DashboardPage() {
     // Low stock products
     prisma.product.findMany({
       where: {
+        tenantId,
         OR: [
           { currentStock: 0 },
           {
@@ -142,6 +148,7 @@ export default async function DashboardPage() {
   try {
     criticalBatches = await prisma.inventoryBatch.findMany({
       where: {
+        tenantId,
         expirationDate: { lt: in7Days },
         quantity: { gt: 0 },
       },
@@ -166,6 +173,8 @@ export default async function DashboardPage() {
     })
   }
 
+  const s = tenantSlug
+
   return (
     <div>
       {/* Header */}
@@ -180,14 +189,14 @@ export default async function DashboardPage() {
       <div className="mb-6 flex flex-wrap gap-3">
         <SyncOrdersButton />
         <Link
-          href="/inventory/receive"
+          href={`/${s}/inventory/receive`}
           className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
         >
           <PackagePlus className="h-4 w-4" />
           Receive Stock
         </Link>
         <Link
-          href="/orders"
+          href={`/${s}/orders`}
           className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
         >
           <List className="h-4 w-4" />
@@ -204,7 +213,7 @@ export default async function DashboardPage() {
               <h2 className="font-semibold text-red-800">Critical Expiration Alerts</h2>
             </div>
             <Link
-              href="/inventory/expiration"
+              href={`/${s}/inventory/expiration`}
               className="text-sm text-red-600 hover:text-red-800 font-medium"
             >
               View all
@@ -245,7 +254,7 @@ export default async function DashboardPage() {
           icon={ShoppingCart}
           iconColor="text-blue-600"
           iconBgColor="bg-blue-100"
-          href="/orders?status=PENDING"
+          href={`/${s}/orders?status=PENDING`}
         />
         <StatCard
           title="Shipped Today"
@@ -260,7 +269,7 @@ export default async function DashboardPage() {
           icon={AlertTriangle}
           iconColor="text-amber-600"
           iconBgColor="bg-amber-100"
-          href="/inventory?filter=low-stock"
+          href={`/${s}/inventory?filter=low-stock`}
         />
         <StatCard
           title="Out of Stock"
@@ -268,7 +277,7 @@ export default async function DashboardPage() {
           icon={PackageX}
           iconColor="text-red-600"
           iconBgColor="bg-red-100"
-          href="/inventory?filter=out-of-stock"
+          href={`/${s}/inventory?filter=out-of-stock`}
         />
       </div>
 
@@ -279,7 +288,7 @@ export default async function DashboardPage() {
           <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
             <h2 className="font-semibold text-gray-900">Recent Orders</h2>
             <Link
-              href="/orders"
+              href={`/${s}/orders`}
               className="text-sm text-blue-600 hover:text-blue-800"
             >
               View all
@@ -296,7 +305,7 @@ export default async function DashboardPage() {
                 return (
                   <Link
                     key={order.id}
-                    href={`/orders/${order.id}`}
+                    href={`/${s}/orders/${order.id}`}
                     className="block px-6 py-3 hover:bg-gray-50 transition-colors"
                   >
                     <div className="flex items-center justify-between">
@@ -329,7 +338,7 @@ export default async function DashboardPage() {
           <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
             <h2 className="font-semibold text-gray-900">Low Stock Items</h2>
             <Link
-              href="/inventory"
+              href={`/${s}/inventory`}
               className="text-sm text-blue-600 hover:text-blue-800"
             >
               View inventory
@@ -346,7 +355,7 @@ export default async function DashboardPage() {
                 return (
                   <Link
                     key={product.id}
-                    href={`/inventory/products/${product.id}`}
+                    href={`/${s}/inventory/products/${product.id}`}
                     className="block px-6 py-3 hover:bg-gray-50 transition-colors"
                   >
                     <div className="flex items-center justify-between">

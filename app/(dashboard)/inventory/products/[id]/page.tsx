@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { prisma } from '@/src/lib/db'
+import { getTenantContext } from '@/src/lib/tenant'
 import { ProductForm } from '@/src/components/ProductForm'
 import { updateProduct } from '../../actions'
 import { Package, ArrowLeftRight } from 'lucide-react'
@@ -10,10 +11,11 @@ interface EditProductPageProps {
 }
 
 export default async function EditProductPage({ params }: EditProductPageProps) {
+  const { tenantId, tenantSlug } = await getTenantContext()
   const { id } = await params
 
-  const product = await prisma.product.findUnique({
-    where: { id },
+  const product = await prisma.product.findFirst({
+    where: { id, tenantId },
     select: {
       id: true,
       sku: true,
@@ -64,7 +66,7 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
             </div>
           </div>
           <Link
-            href={`/inventory/products/${product.id}/adjust`}
+            href={`/${tenantSlug}/inventory/products/${product.id}/adjust`}
             className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors"
           >
             <ArrowLeftRight className="h-4 w-4" />

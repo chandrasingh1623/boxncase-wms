@@ -31,22 +31,46 @@ enum OrderStatus {
 
 // Models
 
+model Tenant {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  plan      String   @default("free")
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users                 User[]
+  products              Product[]
+  inventoryTransactions InventoryTransaction[]
+  inventoryBatches      InventoryBatch[]
+  orders                Order[]
+  orderItems            OrderItem[]
+  shipments             Shipment[]
+}
+
 model User {
   id           String   @id @default(cuid())
-  email        String   @unique
+  tenantId     String
+  email        String
   name         String
   passwordHash String
   role         Role     @default(EMPLOYEE)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  tenant                Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   inventoryTransactions InventoryTransaction[]
   shipments             Shipment[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
 }
 
 model Product {
   id                String   @id @default(cuid())
-  sku               String   @unique
+  tenantId          String
+  sku               String
   name              String
   description       String?
   barcode           String?
@@ -57,21 +81,27 @@ model Product {
   imageUrl          String?
   currentStock      Int      @default(0)
   lowStockThreshold Int      @default(10)
-  shopifyProductId  String?  @unique
-  shopifyVariantId  String?  @unique
+  shopifyProductId  String?
+  shopifyVariantId  String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
+  tenant                Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   inventoryTransactions InventoryTransaction[]
   orderItems            OrderItem[]
   batches               InventoryBatch[]
 
-  @@index([sku])
-  @@index([shopifyProductId])
+  @@unique([tenantId, sku])
+  @@unique([tenantId, shopifyProductId])
+  @@unique([tenantId, shopifyVariantId])
+  @@index([tenantId])
+  @@index([tenantId, sku])
+  @@index([tenantId, shopifyProductId])
 }
 
 model InventoryTransaction {
   id             String          @id @default(cuid())
+  tenantId       String
   productId      String
   quantity       Int // can be negative
   type           TransactionType
@@ -81,16 +111,19 @@ model InventoryTransaction {
   lotNumber      String?
   createdAt      DateTime        @default(now())
 
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   product Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
   user    User           @relation(fields: [userId], references: [id])
   batch   InventoryBatch?
 
+  @@index([tenantId])
   @@index([productId])
 }
 
 model Order {
   id               String      @id @default(cuid())
-  shopifyOrderId   String      @unique
+  tenantId         String
+  shopifyOrderId   String
   orderNumber      String
   customerName     String
   customerEmail    String
@@ -107,15 +140,19 @@ model Order {
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   orderItems OrderItem[]
   shipments  Shipment[]
 
-  @@index([shopifyOrderId])
-  @@index([status])
+  @@unique([tenantId, shopifyOrderId])
+  @@index([tenantId])
+  @@index([tenantId, shopifyOrderId])
+  @@index([tenantId, status])
 }
 
 model OrderItem {
   id                String   @id @default(cuid())
+  tenantId          String
   orderId           String
   productId         String?
   shopifyLineItemId String
@@ -125,14 +162,17 @@ model OrderItem {
   price             Decimal  @db.Decimal(10, 2)
   createdAt         DateTime @default(now())
 
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
+  @@index([tenantId])
   @@index([orderId])
 }
 
 model Shipment {
   id              String    @id @default(cuid())
+  tenantId        String
   orderId         String
   carrier         String // e.g. "UPS", "FEDEX"
   service         String // e.g. "GROUND"
@@ -145,12 +185,16 @@ model Shipment {
   shippedByUserId String
   createdAt       DateTime  @default(now())
 
-  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  shippedBy User  @relation(fields: [shippedByUserId], references: [id])
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  shippedBy User   @relation(fields: [shippedByUserId], references: [id])
+
+  @@index([tenantId])
 }
 
 model InventoryBatch {
   id             String    @id @default(cuid())
+  tenantId       String
   productId      String
   lotNumber      String?
   quantity       Int
@@ -158,9 +202,11 @@ model InventoryBatch {
   receivedAt     DateTime  @default(now())
   transactionId  String    @unique
 
+  tenant      Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   product     Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
   transaction InventoryTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
 
+  @@index([tenantId])
   @@index([productId, expirationDate])
   @@index([productId])
 }

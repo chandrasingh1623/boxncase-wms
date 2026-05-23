@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import { useTenant } from '../TenantProvider'
 import {
   Search,
   Printer,
@@ -71,6 +72,7 @@ export function ShipmentsPageClient({
   currentTo,
   currentSearch,
 }: ShipmentsPageClientProps) {
+  const { slug } = useTenant()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [search, setSearch] = useState(currentSearch || '')
@@ -89,7 +91,7 @@ export function ShipmentsPageClient({
       }
     })
 
-    router.push(`/shipments?${params.toString()}`)
+    router.push(`/${slug}/shipments?${params.toString()}`)
   }
 
   const handleSearch = (e: React.FormEvent) => {
@@ -284,7 +286,7 @@ export function ShipmentsPageClient({
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <Link
-                        href={`/orders/${shipment.orderId}`}
+                        href={`/${slug}/orders/${shipment.orderId}`}
                         className="text-sm font-medium text-blue-600 hover:text-blue-800"
                       >
                         {shipment.orderNumber}

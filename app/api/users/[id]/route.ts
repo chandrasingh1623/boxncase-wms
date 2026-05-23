@@ -17,14 +17,11 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { role: true },
-    })
-
-    if (currentUser?.role !== 'ADMIN') {
+    if (session.user.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+
+    const tenantId = session.user.tenantId
 
     const body = await request.json()
     const { name, email, password, role } = body
@@ -36,19 +33,19 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       )
     }
 
-    // Check if user exists
-    const existingUser = await prisma.user.findUnique({
-      where: { id },
+    // Check if user exists in this tenant
+    const existingUser = await prisma.user.findFirst({
+      where: { id, tenantId },
     })
 
     if (!existingUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
-    // Check if email is taken by another user
+    // Check if email is taken by another user in this tenant
     if (email !== existingUser.email) {
-      const emailTaken = await prisma.user.findUnique({
-        where: { email },
+      const emailTaken = await prisma.user.findFirst({
+        where: { tenantId, email },
       })
       if (emailTaken) {
         return NextResponse.json(
@@ -106,14 +103,11 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { role: true },
-    })
-
-    if (currentUser?.role !== 'ADMIN') {
+    if (session.user.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+
+    const tenantId = session.user.tenantId
 
     // Prevent self-deletion
     if (id === session.user.id) {
@@ -123,9 +117,9 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       )
     }
 
-    // Check if user exists
-    const existingUser = await prisma.user.findUnique({
-      where: { id },
+    // Check if user exists in this tenant
+    const existingUser = await prisma.user.findFirst({
+      where: { id, tenantId },
     })
 
     if (!existingUser) {

@@ -4,8 +4,15 @@ import { prisma } from '@/src/lib/db'
 import { revalidatePath } from 'next/cache'
 import { OrderStatus, TransactionType } from '@/app/generated/prisma/client'
 import { Prisma } from '@/app/generated/prisma/client'
+import { getTenantContext } from '@/src/lib/tenant'
 
 export async function updateOrderStatus(orderId: string, status: OrderStatus) {
+  const { tenantId } = await getTenantContext()
+
+  // Verify order belongs to tenant
+  const order = await prisma.order.findFirst({ where: { id: orderId, tenantId } })
+  if (!order) return { success: false, error: 'Order not found' }
+
   await prisma.order.update({
     where: { id: orderId },
     data: { status },
@@ -30,11 +37,12 @@ export interface FulfillOrderInput {
 }
 
 export async function fulfillOrder(input: FulfillOrderInput) {
+  const { tenantId } = await getTenantContext()
   const { orderId, carrier, service, trackingNumber, labelUrl, labelData, labelFormat, shipmentCost, userId } = input
 
-  // Get the order with items
-  const order = await prisma.order.findUnique({
-    where: { id: orderId },
+  // Get the order with items (scoped by tenant)
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, tenantId },
     include: {
       orderItems: {
         include: {
@@ -79,6 +87,7 @@ export async function fulfillOrder(input: FulfillOrderInput) {
     // 1. Create the shipment
     const shipment = await tx.shipment.create({
       data: {
+        tenantId,
         orderId,
         carrier,
         service,
@@ -108,6 +117,7 @@ export async function fulfillOrder(input: FulfillOrderInput) {
       // Create inventory transaction record
       await tx.inventoryTransaction.create({
         data: {
+          tenantId,
           productId: item.product.id,
           quantity: -item.quantity,
           type: TransactionType.SHIPPED,
@@ -141,6 +151,11 @@ export async function fulfillOrder(input: FulfillOrderInput) {
 }
 
 export async function putOrderOnHold(orderId: string, reason?: string) {
+  const { tenantId } = await getTenantContext()
+
+  const order = await prisma.order.findFirst({ where: { id: orderId, tenantId } })
+  if (!order) return { success: false, error: 'Order not found' }
+
   await prisma.order.update({
     where: { id: orderId },
     data: { status: 'ON_HOLD' },
@@ -153,8 +168,10 @@ export async function putOrderOnHold(orderId: string, reason?: string) {
 }
 
 export async function cancelOrder(orderId: string, reason?: string) {
-  const order = await prisma.order.findUnique({
-    where: { id: orderId },
+  const { tenantId } = await getTenantContext()
+
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, tenantId },
   })
 
   if (!order) {
@@ -177,6 +194,11 @@ export async function cancelOrder(orderId: string, reason?: string) {
 }
 
 export async function resumeOrder(orderId: string) {
+  const { tenantId } = await getTenantContext()
+
+  const order = await prisma.order.findFirst({ where: { id: orderId, tenantId } })
+  if (!order) return { success: false, error: 'Order not found' }
+
   await prisma.order.update({
     where: { id: orderId },
     data: { status: 'PENDING' },

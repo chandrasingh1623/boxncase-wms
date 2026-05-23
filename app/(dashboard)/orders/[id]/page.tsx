@@ -1,4 +1,5 @@
 import { prisma } from '@/src/lib/db'
+import { getTenantContext } from '@/src/lib/tenant'
 import { notFound } from 'next/navigation'
 import { OrderFulfillment } from '@/src/components/orders/OrderFulfillment'
 
@@ -9,10 +10,11 @@ interface PageProps {
 }
 
 export default async function OrderDetailPage({ params }: PageProps) {
+  const { tenantId } = await getTenantContext()
   const { id } = await params
 
-  const order = await prisma.order.findUnique({
-    where: { id },
+  const order = await prisma.order.findFirst({
+    where: { id, tenantId },
     include: {
       orderItems: {
         include: {

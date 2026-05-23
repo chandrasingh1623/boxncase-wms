@@ -1,4 +1,5 @@
 import { prisma } from '@/src/lib/db'
+import { getTenantContext } from '@/src/lib/tenant'
 import { OrdersPageClient } from '@/src/components/orders/OrdersPageClient'
 import { OrderStatus } from '@/app/generated/prisma/client'
 
@@ -13,6 +14,7 @@ interface PageProps {
 }
 
 export default async function OrdersPage({ searchParams }: PageProps) {
+  const { tenantId } = await getTenantContext()
   const params = await searchParams
   const statusFilter = params.status as OrderStatus | 'all' | undefined
   const searchQuery = params.search || ''
@@ -20,12 +22,13 @@ export default async function OrdersPage({ searchParams }: PageProps) {
 
   // Build where clause
   const where: {
+    tenantId: string
     status?: OrderStatus
     OR?: Array<{
       orderNumber?: { contains: string; mode: 'insensitive' }
       customerName?: { contains: string; mode: 'insensitive' }
     }>
-  } = {}
+  } = { tenantId }
 
   if (statusFilter && statusFilter !== 'all') {
     where.status = statusFilter as OrderStatus
@@ -65,6 +68,7 @@ export default async function OrdersPage({ searchParams }: PageProps) {
   // Get status counts for tabs
   const statusCounts = await prisma.order.groupBy({
     by: ['status'],
+    where: { tenantId },
     _count: { status: true },
   })
 
@@ -82,12 +86,13 @@ export default async function OrdersPage({ searchParams }: PageProps) {
     const allCount = await prisma.order.count({
       where: searchQuery
         ? {
+            tenantId,
             OR: [
               { orderNumber: { contains: searchQuery, mode: 'insensitive' } },
               { customerName: { contains: searchQuery, mode: 'insensitive' } },
             ],
           }
-        : undefined,
+        : { tenantId },
     })
     counts.all = allCount
   }
@@ -103,12 +108,10 @@ export default async function OrdersPage({ searchParams }: PageProps) {
 
     for (const item of order.orderItems) {
       if (!item.product) {
-        // Product not found in system
         stockStatus = 'issue'
         break
       }
       if (item.product.currentStock < item.quantity) {
-        // Not enough stock
         stockStatus = 'issue'
         break
       }

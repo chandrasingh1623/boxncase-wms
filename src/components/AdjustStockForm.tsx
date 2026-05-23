@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, CheckCircle } from 'lucide-react'
 import { adjustStock } from '@/app/(dashboard)/inventory/actions'
 import type { AdjustStockState } from '@/app/(dashboard)/inventory/actions'
+import { useTenant } from './TenantProvider'
 
 interface Product {
   id: string
@@ -20,6 +21,7 @@ interface AdjustStockFormProps {
 }
 
 export function AdjustStockForm({ product, userId }: AdjustStockFormProps) {
+  const { slug } = useTenant()
   const router = useRouter()
   const [newStock, setNewStock] = useState<string>(product.currentStock.toString())
   const [showSuccess, setShowSuccess] = useState(false)
@@ -35,7 +37,7 @@ export function AdjustStockForm({ product, userId }: AdjustStockFormProps) {
     if (state.success) {
       setShowSuccess(true)
       const timer = setTimeout(() => {
-        router.push(`/inventory/products/${product.id}`)
+        router.push(`/${slug}/inventory/products/${product.id}`)
       }, 2000)
       return () => clearTimeout(timer)
     }
@@ -46,7 +48,7 @@ export function AdjustStockForm({ product, userId }: AdjustStockFormProps) {
       {/* Header */}
       <div className="mb-6">
         <Link
-          href={`/inventory/products/${product.id}`}
+          href={`/${slug}/inventory/products/${product.id}`}
           className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-4"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -162,7 +164,7 @@ export function AdjustStockForm({ product, userId }: AdjustStockFormProps) {
               {isPending ? 'Saving...' : 'Save Adjustment'}
             </button>
             <Link
-              href={`/inventory/products/${product.id}`}
+              href={`/${slug}/inventory/products/${product.id}`}
               className="px-6 py-4 text-lg font-medium text-gray-700 hover:text-gray-900"
             >
               Cancel

@@ -19,7 +19,8 @@ export const authConfig: NextAuthConfig = {
 
       if (isOnLogin) {
         if (isLoggedIn) {
-          return Response.redirect(new URL('/', nextUrl))
+          const slug = (auth?.user as { tenantSlug?: string })?.tenantSlug || 'boxncase'
+          return Response.redirect(new URL(`/${slug}`, nextUrl))
         }
         return true
       }
@@ -30,12 +31,16 @@ export const authConfig: NextAuthConfig = {
       if (user) {
         token.id = user.id as string
         token.role = user.role
+        token.tenantId = user.tenantId
+        token.tenantSlug = user.tenantSlug
       }
       return token
     },
     async session({ session, token }) {
       session.user.id = token.id as string
       session.user.role = token.role as 'ADMIN' | 'EMPLOYEE'
+      session.user.tenantId = token.tenantId as string
+      session.user.tenantSlug = token.tenantSlug as string
       return session
     },
   },

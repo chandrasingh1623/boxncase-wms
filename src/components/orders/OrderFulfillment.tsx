@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useTenant } from '../TenantProvider'
 import {
   ArrowLeft,
   CheckCircle,
@@ -136,6 +137,7 @@ export function OrderFulfillment({
   order,
   warehouseAddress,
 }: OrderFulfillmentProps) {
+  const { slug } = useTenant()
   const router = useRouter()
   const [isLoadingRates, setIsLoadingRates] = useState(false)
   const [rates, setRates] = useState<ShippingRate[]>([])
@@ -367,7 +369,7 @@ export function OrderFulfillment({
     <div className="max-w-5xl mx-auto">
       {/* Back button */}
       <Link
-        href="/orders"
+        href={`/${slug}/orders`}
         className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-4"
       >
         <ArrowLeft className="h-4 w-4" />

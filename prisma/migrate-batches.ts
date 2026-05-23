@@ -47,6 +47,7 @@ async function main() {
 
       transaction = await prisma.inventoryTransaction.create({
         data: {
+          tenantId: 'default-tenant',
           productId: product.id,
           quantity: product.currentStock,
           type: 'ADJUSTED',
@@ -68,6 +69,7 @@ async function main() {
 
     await prisma.inventoryBatch.create({
       data: {
+        tenantId: 'default-tenant',
         productId: product.id,
         quantity: product.currentStock,
         transactionId: transaction.id,

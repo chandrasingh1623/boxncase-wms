@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { prisma } from '@/src/lib/db'
 import { Prisma } from '@/app/generated/prisma/client'
 import { depleteBatchesFEFO } from '@/src/lib/inventory'
+import { getTenantContext } from '@/src/lib/tenant'
 
 export type ProductFormState = {
   errors?: {
@@ -68,6 +69,8 @@ export async function createProduct(
   _prevState: ProductFormState,
   formData: FormData
 ): Promise<ProductFormState> {
+  const { tenantId, tenantSlug } = await getTenantContext()
+
   const errors = validateProductData(formData)
   if (errors) {
     return { errors }
@@ -87,6 +90,7 @@ export async function createProduct(
   try {
     await prisma.product.create({
       data: {
+        tenantId,
         sku,
         name,
         description,
@@ -116,7 +120,7 @@ export async function createProduct(
     }
   }
 
-  redirect('/inventory')
+  redirect(`/${tenantSlug}/inventory`)
 }
 
 export async function updateProduct(
@@ -124,6 +128,8 @@ export async function updateProduct(
   _prevState: ProductFormState,
   formData: FormData
 ): Promise<ProductFormState> {
+  const { tenantId, tenantSlug } = await getTenantContext()
+
   const errors = validateProductData(formData)
   if (errors) {
     return { errors }
@@ -139,6 +145,14 @@ export async function updateProduct(
   const height = parseFloat(formData.get('height') as string)
   const lowStockThreshold = parseInt(formData.get('lowStockThreshold') as string) || 10
   const imageUrl = (formData.get('imageUrl') as string)?.trim() || null
+
+  // Verify product belongs to tenant
+  const product = await prisma.product.findFirst({
+    where: { id: productId, tenantId },
+  })
+  if (!product) {
+    return { errors: { _form: ['Product not found'] } }
+  }
 
   try {
     await prisma.product.update({
@@ -180,7 +194,7 @@ export async function updateProduct(
     }
   }
 
-  redirect('/inventory')
+  redirect(`/${tenantSlug}/inventory`)
 }
 
 // Receive Stock Types and Actions
@@ -199,12 +213,15 @@ export type ReceiveStockState = {
 }
 
 export async function searchProducts(query: string) {
+  const { tenantId } = await getTenantContext()
+
   if (!query || query.length < 1) {
     return []
   }
 
   const products = await prisma.product.findMany({
     where: {
+      tenantId,
       OR: [
         { sku: { contains: query, mode: 'insensitive' } },
         { name: { contains: query, mode: 'insensitive' } },
@@ -226,8 +243,10 @@ export async function searchProducts(query: string) {
 }
 
 export async function getRecentReceives() {
+  const { tenantId } = await getTenantContext()
+
   const transactions = await prisma.inventoryTransaction.findMany({
-    where: { type: 'RECEIVED' },
+    where: { tenantId, type: 'RECEIVED' },
     orderBy: { createdAt: 'desc' },
     take: 20,
     include: {
@@ -255,6 +274,8 @@ export async function receiveStock(
   _prevState: ReceiveStockState,
   formData: FormData
 ): Promise<ReceiveStockState> {
+  const { tenantId } = await getTenantContext()
+
   const productId = formData.get('productId') as string
   const quantityStr = formData.get('quantity') as string
   const notes = (formData.get('notes') as string)?.trim() || null
@@ -283,6 +304,7 @@ export async function receiveStock(
       // Create the inventory transaction
       const transaction = await tx.inventoryTransaction.create({
         data: {
+          tenantId,
           productId,
           quantity,
           type: 'RECEIVED',
@@ -296,6 +318,7 @@ export async function receiveStock(
       // Create the inventory batch
       await tx.inventoryBatch.create({
         data: {
+          tenantId,
           productId,
           quantity,
           lotNumber,
@@ -363,6 +386,8 @@ export async function adjustStock(
   _prevState: AdjustStockState,
   formData: FormData
 ): Promise<AdjustStockState> {
+  const { tenantId } = await getTenantContext()
+
   const newStockStr = formData.get('newStock') as string
   const notes = (formData.get('notes') as string)?.trim()
 
@@ -383,9 +408,9 @@ export async function adjustStock(
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      // Get current stock
-      const product = await tx.product.findUnique({
-        where: { id: productId },
+      // Get current stock (scoped by tenant)
+      const product = await tx.product.findFirst({
+        where: { id: productId, tenantId },
         select: { name: true, currentStock: true },
       })
 
@@ -399,6 +424,7 @@ export async function adjustStock(
       if (adjustment !== 0) {
         const transaction = await tx.inventoryTransaction.create({
           data: {
+            tenantId,
             productId,
             quantity: adjustment,
             type: 'ADJUSTED',
@@ -418,6 +444,7 @@ export async function adjustStock(
         } else {
           await tx.inventoryBatch.create({
             data: {
+              tenantId,
               productId,
               quantity: adjustment,
               transactionId: transaction.id,

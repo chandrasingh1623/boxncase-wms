@@ -37,8 +37,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const order = await prisma.order.findUnique({
-      where: { id: body.orderId },
+    const tenantId = session.user.tenantId
+
+    const order = await prisma.order.findFirst({
+      where: { id: body.orderId, tenantId },
       include: {
         orderItems: {
           include: {
@@ -107,6 +109,7 @@ export async function POST(request: NextRequest) {
     const dbResult = await prisma.$transaction(async (tx) => {
       const shipment = await tx.shipment.create({
         data: {
+          tenantId,
           orderId: order.id,
           carrier: shipmentResult.carrier,
           service: shipmentResult.service,
@@ -133,6 +136,7 @@ export async function POST(request: NextRequest) {
 
         await tx.inventoryTransaction.create({
           data: {
+            tenantId,
             productId: item.product.id,
             quantity: -item.quantity,
             type: TransactionType.SHIPPED,

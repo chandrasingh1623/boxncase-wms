@@ -96,6 +96,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 })
     }
 
+    const tenantId = session.user.tenantId
+    if (!tenantId) {
+      return NextResponse.json({ error: 'No tenant context' }, { status: 403 })
+    }
+
     // Get pageInfo from request body for pagination
     let pageInfo: string | undefined
     try {
@@ -143,6 +148,7 @@ export async function POST(request: Request) {
           // Try to find existing product by shopifyVariantId, shopifyProductId, or SKU
           const existingProduct = await prisma.product.findFirst({
             where: {
+              tenantId,
               OR: [
                 { shopifyVariantId },
                 { shopifyProductId, shopifyVariantId: null },
@@ -171,6 +177,7 @@ export async function POST(request: Request) {
             // Create new product
             await prisma.product.create({
               data: {
+                tenantId,
                 sku,
                 name,
                 description: product.body_html || null,

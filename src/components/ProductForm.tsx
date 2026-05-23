@@ -4,6 +4,7 @@ import { useActionState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import type { ProductFormState } from '@/app/(dashboard)/inventory/actions'
+import { useTenant } from './TenantProvider'
 
 interface ProductData {
   id?: string
@@ -115,6 +116,7 @@ function TextAreaField({
 }
 
 export function ProductForm({ product, action, title, submitLabel }: ProductFormProps) {
+  const { slug } = useTenant()
   const [state, formAction, isPending] = useActionState(action, {})
 
   return (
@@ -122,7 +124,7 @@ export function ProductForm({ product, action, title, submitLabel }: ProductForm
       {/* Header */}
       <div className="mb-6">
         <Link
-          href="/inventory"
+          href={`/${slug}/inventory`}
           className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-4"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -252,7 +254,7 @@ export function ProductForm({ product, action, title, submitLabel }: ProductForm
               {isPending ? 'Saving...' : submitLabel}
             </button>
             <Link
-              href="/inventory"
+              href={`/${slug}/inventory`}
               className="px-6 py-3 text-base font-medium text-gray-700 hover:text-gray-900"
             >
               Cancel

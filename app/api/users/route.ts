@@ -11,13 +11,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { role: true },
-    })
-
-    if (currentUser?.role !== 'ADMIN') {
+    if (session.user.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const tenantId = session.user.tenantId
+    if (!tenantId) {
+      return NextResponse.json({ error: 'No tenant context' }, { status: 403 })
     }
 
     const body = await request.json()
@@ -30,9 +30,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Check if email already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
+    // Check if email already exists in this tenant
+    const existingUser = await prisma.user.findFirst({
+      where: { tenantId, email },
     })
 
     if (existingUser) {
@@ -48,6 +48,7 @@ export async function POST(request: NextRequest) {
     // Create user
     const user = await prisma.user.create({
       data: {
+        tenantId,
         name,
         email,
         passwordHash: hashedPassword,

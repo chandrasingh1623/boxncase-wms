@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, Clock, CalendarClock, XCircle } from 'lucide-react'
+import { useTenant } from './TenantProvider'
 
 interface BatchRow {
   id: string
@@ -42,6 +43,7 @@ export function ExpirationAlertsClient({
   within90Count,
   batches,
 }: ExpirationAlertsClientProps) {
+  const { slug } = useTenant()
   const [filter, setFilter] = useState<Filter>('all')
 
   const filteredBatches = batches.filter((b) => {
@@ -173,13 +175,13 @@ export function ExpirationAlertsClient({
                       <td className="px-4 py-3 text-sm">
                         <div className="flex gap-2">
                           <Link
-                            href={`/inventory/products/${batch.productId}`}
+                            href={`/${slug}/inventory/products/${batch.productId}`}
                             className="text-blue-600 hover:text-blue-800"
                           >
                             View
                           </Link>
                           <Link
-                            href={`/inventory/products/${batch.productId}`}
+                            href={`/${slug}/inventory/products/${batch.productId}`}
                             className="text-gray-600 hover:text-gray-800"
                           >
                             Adjust

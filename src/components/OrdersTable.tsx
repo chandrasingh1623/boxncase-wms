@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Search } from 'lucide-react'
 import { OrdersSync } from './OrdersSync'
+import { useTenant } from './TenantProvider'
 
 interface Order {
   id: string
@@ -32,6 +33,7 @@ const statusConfig = {
 }
 
 export function OrdersTable({ orders: initialOrders }: OrdersTableProps) {
+  const { slug } = useTenant()
   const router = useRouter()
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
@@ -144,7 +146,7 @@ export function OrdersTable({ orders: initialOrders }: OrdersTableProps) {
                     <tr key={order.id} className="hover:bg-gray-50 transition-colors">
                       <td className="px-4 py-3">
                         <Link
-                          href={`/orders/${order.id}`}
+                          href={`/${slug}/orders/${order.id}`}
                           className="font-medium text-blue-600 hover:text-blue-800"
                         >
                           {order.orderNumber}

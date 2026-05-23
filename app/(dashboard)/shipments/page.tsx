@@ -1,4 +1,5 @@
 import { prisma } from '@/src/lib/db'
+import { getTenantContext } from '@/src/lib/tenant'
 import { ShipmentsPageClient } from '@/src/components/shipments/ShipmentsPageClient'
 
 interface PageProps {
@@ -11,6 +12,7 @@ interface PageProps {
 }
 
 export default async function ShipmentsPage({ searchParams }: PageProps) {
+  const { tenantId } = await getTenantContext()
   const params = await searchParams
 
   // Calculate date range
@@ -60,12 +62,13 @@ export default async function ShipmentsPage({ searchParams }: PageProps) {
 
   // Build where clause
   const where: {
+    tenantId: string
     createdAt?: { gte?: Date; lte?: Date }
     OR?: Array<{
       trackingNumber?: { contains: string; mode: 'insensitive' }
       order?: { orderNumber?: { contains: string; mode: 'insensitive' } }
     }>
-  } = {}
+  } = { tenantId }
 
   if (dateFrom || dateTo) {
     where.createdAt = {}

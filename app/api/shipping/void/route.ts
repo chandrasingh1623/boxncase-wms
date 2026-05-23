@@ -25,9 +25,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const tenantId = session.user.tenantId
+
     // Look up the shipment with its order and items
-    const shipment = await prisma.shipment.findUnique({
-      where: { id: body.shipmentId },
+    const shipment = await prisma.shipment.findFirst({
+      where: { id: body.shipmentId, tenantId },
       include: {
         order: {
           include: {
@@ -86,6 +88,7 @@ export async function POST(request: NextRequest) {
 
         const restoredTx = await tx.inventoryTransaction.create({
           data: {
+            tenantId,
             productId: item.product.id,
             quantity: item.quantity,
             type: TransactionType.ADJUSTED,
@@ -97,6 +100,7 @@ export async function POST(request: NextRequest) {
         // Create a restoration batch (no expiration/lot since original batch is unknown)
         await tx.inventoryBatch.create({
           data: {
+            tenantId,
             productId: item.product.id,
             quantity: item.quantity,
             transactionId: restoredTx.id,

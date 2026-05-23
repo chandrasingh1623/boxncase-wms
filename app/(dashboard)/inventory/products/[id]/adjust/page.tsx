@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
-import { auth } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/db'
+import { getTenantContext } from '@/src/lib/tenant'
 import { AdjustStockForm } from '@/src/components/AdjustStockForm'
 
 interface AdjustStockPageProps {
@@ -8,16 +8,11 @@ interface AdjustStockPageProps {
 }
 
 export default async function AdjustStockPage({ params }: AdjustStockPageProps) {
-  const session = await auth()
-
-  if (!session?.user) {
-    redirect('/login')
-  }
-
+  const { tenantId, userId } = await getTenantContext()
   const { id } = await params
 
-  const product = await prisma.product.findUnique({
-    where: { id },
+  const product = await prisma.product.findFirst({
+    where: { id, tenantId },
     select: {
       id: true,
       sku: true,
@@ -33,7 +28,7 @@ export default async function AdjustStockPage({ params }: AdjustStockPageProps) 
   return (
     <AdjustStockForm
       product={product}
-      userId={session.user.id}
+      userId={userId}
     />
   )
 }

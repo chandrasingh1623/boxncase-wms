@@ -1,4 +1,5 @@
 import { prisma } from '@/src/lib/db'
+import { getTenantContext } from '@/src/lib/tenant'
 import { ProductsTable } from '@/src/components/ProductsTable'
 
 const PAGE_SIZE = 50
@@ -12,15 +13,16 @@ interface PageProps {
 }
 
 export default async function InventoryPage({ searchParams }: PageProps) {
+  const { tenantId } = await getTenantContext()
   const params = await searchParams
   const page = Math.max(1, parseInt(params.page || '1', 10))
   const search = params.search?.trim() || ''
   const status = params.status || 'all'
 
   // Build WHERE conditions as raw SQL fragments to support column-to-column comparison for "low stock"
-  const conditions: string[] = ['TRUE']
-  const values: unknown[] = []
-  let paramIndex = 1
+  const conditions: string[] = ['"tenantId" = $1']
+  const values: unknown[] = [tenantId]
+  let paramIndex = 2
 
   if (search) {
     conditions.push(`("sku" ILIKE $${paramIndex} OR "name" ILIKE $${paramIndex})`)

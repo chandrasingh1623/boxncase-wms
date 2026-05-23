@@ -1,21 +1,13 @@
-import { auth } from '@/src/lib/auth'
 import { prisma } from '@/src/lib/db'
-import { redirect } from 'next/navigation'
+import { getTenantContext } from '@/src/lib/tenant'
 import { SettingsPageClient } from '@/src/components/settings/SettingsPageClient'
 import * as shipstation from '@/src/lib/shipstation'
 
 export default async function SettingsPage() {
-  const session = await auth()
-
-  if (!session?.user) {
-    redirect('/login')
-  }
+  const { tenantId, userId, userRole } = await getTenantContext()
 
   // Check if user is admin
-  const currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { id: true, role: true },
-  })
+  const currentUser = { id: userId, role: userRole }
 
   if (!currentUser || currentUser.role !== 'ADMIN') {
     return (
@@ -33,8 +25,9 @@ export default async function SettingsPage() {
     )
   }
 
-  // Fetch all users
+  // Fetch all users in this tenant
   const users = await prisma.user.findMany({
+    where: { tenantId },
     orderBy: { createdAt: 'desc' },
     select: {
       id: true,

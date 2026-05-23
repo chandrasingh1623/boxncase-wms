@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { useTenant } from '../TenantProvider'
 import {
   Search,
   RefreshCw,
@@ -69,6 +70,7 @@ export function OrdersPageClient({
   totalPages,
   totalOrders,
 }: OrdersPageClientProps) {
+  const { slug } = useTenant()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [isPending, startTransition] = useTransition()
@@ -109,7 +111,7 @@ export function OrdersPageClient({
     }
 
     startTransition(() => {
-      router.push(`/orders?${params.toString()}`)
+      router.push(`/${slug}/orders?${params.toString()}`)
     })
   }
 
@@ -153,7 +155,7 @@ export function OrdersPageClient({
   }
 
   const handleRowClick = (orderId: string) => {
-    router.push(`/orders/${orderId}`)
+    router.push(`/${slug}/orders/${orderId}`)
   }
 
   const formatDate = (dateStr: string) => {

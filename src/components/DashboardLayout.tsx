@@ -9,9 +9,10 @@ interface DashboardLayoutProps {
   userName: string
   userRole: 'ADMIN' | 'EMPLOYEE'
   expirationAlertCount?: number
+  tenantSlug: string
 }
 
-export function DashboardLayout({ children, userName, userRole, expirationAlertCount = 0 }: DashboardLayoutProps) {
+export function DashboardLayout({ children, userName, userRole, expirationAlertCount = 0, tenantSlug }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   return (
@@ -21,6 +22,7 @@ export function DashboardLayout({ children, userName, userRole, expirationAlertC
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         expirationAlertCount={expirationAlertCount}
+        tenantSlug={tenantSlug}
       />
 
       <div className="flex flex-1 flex-col overflow-hidden">
