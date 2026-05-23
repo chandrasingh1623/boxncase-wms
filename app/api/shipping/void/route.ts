@@ -84,13 +84,22 @@ export async function POST(request: NextRequest) {
           },
         })
 
-        await tx.inventoryTransaction.create({
+        const restoredTx = await tx.inventoryTransaction.create({
           data: {
             productId: item.product.id,
             quantity: item.quantity,
             type: TransactionType.ADJUSTED,
             notes: `Label voided for order ${shipment.order.orderNumber} — inventory restored`,
             userId,
+          },
+        })
+
+        // Create a restoration batch (no expiration/lot since original batch is unknown)
+        await tx.inventoryBatch.create({
+          data: {
+            productId: item.product.id,
+            quantity: item.quantity,
+            transactionId: restoredTx.id,
           },
         })
       }

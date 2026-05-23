@@ -64,22 +64,26 @@ model Product {
 
   inventoryTransactions InventoryTransaction[]
   orderItems            OrderItem[]
+  batches               InventoryBatch[]
 
   @@index([sku])
   @@index([shopifyProductId])
 }
 
 model InventoryTransaction {
-  id        String          @id @default(cuid())
-  productId String
-  quantity  Int // can be negative
-  type      TransactionType
-  notes     String?
-  userId    String
-  createdAt DateTime        @default(now())
+  id             String          @id @default(cuid())
+  productId      String
+  quantity       Int // can be negative
+  type           TransactionType
+  notes          String?
+  userId         String
+  expirationDate DateTime?
+  lotNumber      String?
+  createdAt      DateTime        @default(now())
 
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id])
+  product Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User           @relation(fields: [userId], references: [id])
+  batch   InventoryBatch?
 
   @@index([productId])
 }
@@ -143,4 +147,20 @@ model Shipment {
 
   order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
   shippedBy User  @relation(fields: [shippedByUserId], references: [id])
+}
+
+model InventoryBatch {
+  id             String    @id @default(cuid())
+  productId      String
+  lotNumber      String?
+  quantity       Int
+  expirationDate DateTime?
+  receivedAt     DateTime  @default(now())
+  transactionId  String    @unique
+
+  product     Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  transaction InventoryTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([productId, expirationDate])
+  @@index([productId])
 }

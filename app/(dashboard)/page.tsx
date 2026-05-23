@@ -8,6 +8,7 @@ import {
   RefreshCw,
   PackagePlus,
   List,
+  Clock,
 } from 'lucide-react'
 import { SyncOrdersButton } from '@/src/components/dashboard/SyncOrdersButton'
 
@@ -58,6 +59,8 @@ export default async function DashboardPage() {
   todayEnd.setHours(23, 59, 59, 999)
 
   // Fetch all stats in parallel
+  const in7Days = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+
   const [
     pendingOrdersCount,
     shippedTodayCount,
@@ -65,6 +68,7 @@ export default async function DashboardPage() {
     outOfStockCount,
     recentOrders,
     lowStockProducts,
+    criticalBatches,
   ] = await Promise.all([
     // Pending orders
     prisma.order.count({
@@ -127,6 +131,20 @@ export default async function DashboardPage() {
         lowStockThreshold: true,
       },
     }),
+    // Critical expiration batches (expired or expiring within 7 days)
+    prisma.inventoryBatch.findMany({
+      where: {
+        expirationDate: { lt: in7Days },
+        quantity: { gt: 0 },
+      },
+      orderBy: { expirationDate: 'asc' },
+      take: 5,
+      include: {
+        product: {
+          select: { id: true, name: true, sku: true },
+        },
+      },
+    }),
   ])
 
   const formatDate = (date: Date) => {
@@ -166,6 +184,48 @@ export default async function DashboardPage() {
           View All Orders
         </Link>
       </div>
+
+      {/* Critical Expiration Alerts */}
+      {criticalBatches.length > 0 && (
+        <div className="mb-6 bg-red-50 border border-red-200 rounded-xl p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Clock className="h-5 w-5 text-red-600" />
+              <h2 className="font-semibold text-red-800">Critical Expiration Alerts</h2>
+            </div>
+            <Link
+              href="/inventory/expiration"
+              className="text-sm text-red-600 hover:text-red-800 font-medium"
+            >
+              View all
+            </Link>
+          </div>
+          <div className="space-y-2">
+            {criticalBatches.map((batch) => {
+              const isExpired = batch.expirationDate && new Date(batch.expirationDate) < new Date()
+              const daysLeft = batch.expirationDate
+                ? Math.ceil((new Date(batch.expirationDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+                : null
+              return (
+                <div key={batch.id} className="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-red-100">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900">{batch.product.name}</span>
+                    <span className="ml-2 text-xs text-gray-500 font-mono">{batch.product.sku}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm text-gray-600">{batch.quantity} units</span>
+                    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                      isExpired ? 'bg-red-100 text-red-800' : 'bg-red-100 text-red-700'
+                    }`}>
+                      {isExpired ? 'EXPIRED' : daysLeft !== null ? `${daysLeft}d left` : ''}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">

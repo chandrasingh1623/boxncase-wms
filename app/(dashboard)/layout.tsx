@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { auth } from '@/src/lib/auth'
+import { prisma } from '@/src/lib/db'
 import { DashboardLayout } from '@/src/components/DashboardLayout'
 
 export default async function Layout({
@@ -13,10 +14,19 @@ export default async function Layout({
     redirect('/login')
   }
 
+  const in7Days = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+  const expirationAlertCount = await prisma.inventoryBatch.count({
+    where: {
+      expirationDate: { lt: in7Days },
+      quantity: { gt: 0 },
+    },
+  })
+
   return (
     <DashboardLayout
       userName={session.user.name || 'User'}
       userRole={session.user.role}
+      expirationAlertCount={expirationAlertCount}
     >
       {children}
     </DashboardLayout>

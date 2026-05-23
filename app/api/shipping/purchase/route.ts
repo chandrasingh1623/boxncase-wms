@@ -3,6 +3,7 @@ import { prisma } from '@/src/lib/db'
 import { Prisma, TransactionType } from '@/app/generated/prisma/client'
 import * as shipstation from '@/src/lib/shipstation'
 import { auth } from '@/src/lib/auth'
+import { depleteBatchesFEFO } from '@/src/lib/inventory'
 
 interface PurchaseRequest {
   orderId: string
@@ -139,6 +140,9 @@ export async function POST(request: NextRequest) {
             userId,
           },
         })
+
+        // Deplete batches using FEFO
+        await depleteBatchesFEFO(tx, item.product.id, item.quantity)
       }
 
       await tx.order.update({

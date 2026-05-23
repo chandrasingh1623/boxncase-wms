@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { prisma } from '@/src/lib/db'
 import { Prisma } from '@/app/generated/prisma/client'
+import { depleteBatchesFEFO } from '@/src/lib/inventory'
 
 export type ProductFormState = {
   errors?: {
@@ -257,6 +258,8 @@ export async function receiveStock(
   const productId = formData.get('productId') as string
   const quantityStr = formData.get('quantity') as string
   const notes = (formData.get('notes') as string)?.trim() || null
+  const lotNumber = (formData.get('lotNumber') as string)?.trim() || null
+  const expirationDateStr = (formData.get('expirationDate') as string)?.trim() || null
 
   const errors: ReceiveStockState['errors'] = {}
 
@@ -273,16 +276,31 @@ export async function receiveStock(
     return { errors }
   }
 
+  const expirationDate = expirationDateStr ? new Date(expirationDateStr) : null
+
   try {
     const result = await prisma.$transaction(async (tx) => {
       // Create the inventory transaction
-      await tx.inventoryTransaction.create({
+      const transaction = await tx.inventoryTransaction.create({
         data: {
           productId,
           quantity,
           type: 'RECEIVED',
           notes,
           userId,
+          expirationDate,
+          lotNumber,
+        },
+      })
+
+      // Create the inventory batch
+      await tx.inventoryBatch.create({
+        data: {
+          productId,
+          quantity,
+          lotNumber,
+          expirationDate,
+          transactionId: transaction.id,
         },
       })
 
@@ -379,7 +397,7 @@ export async function adjustStock(
 
       // Only create transaction if there's actually a change
       if (adjustment !== 0) {
-        await tx.inventoryTransaction.create({
+        const transaction = await tx.inventoryTransaction.create({
           data: {
             productId,
             quantity: adjustment,
@@ -393,6 +411,19 @@ export async function adjustStock(
           where: { id: productId },
           data: { currentStock: newStock },
         })
+
+        // Update batches
+        if (adjustment < 0) {
+          await depleteBatchesFEFO(tx, productId, Math.abs(adjustment))
+        } else {
+          await tx.inventoryBatch.create({
+            data: {
+              productId,
+              quantity: adjustment,
+              transactionId: transaction.id,
+            },
+          })
+        }
       }
 
       return {

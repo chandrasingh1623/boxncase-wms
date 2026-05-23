@@ -280,7 +280,7 @@ export function ReceiveStockForm({ userId, initialRecentReceives }: ReceiveStock
           </div>
 
           {/* Quantity and Notes in a row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
             {/* Quantity Input */}
             <div>
               <label htmlFor="quantity" className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -312,6 +312,34 @@ export function ReceiveStockForm({ userId, initialRecentReceives }: ReceiveStock
                 id="notes"
                 name="notes"
                 placeholder="PO number, vendor, etc..."
+                className="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500 focus:border-blue-500 outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Lot Number and Expiration Date */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+            <div>
+              <label htmlFor="lotNumber" className="block text-sm font-medium text-gray-700 mb-1.5">
+                Lot/Batch Number <span className="text-gray-400 font-normal">(optional)</span>
+              </label>
+              <input
+                type="text"
+                id="lotNumber"
+                name="lotNumber"
+                placeholder="e.g. LOT-2024-001"
+                className="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500 focus:border-blue-500 outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="expirationDate" className="block text-sm font-medium text-gray-700 mb-1.5">
+                Expiration Date <span className="text-gray-400 font-normal">(optional)</span>
+              </label>
+              <input
+                type="date"
+                id="expirationDate"
+                name="expirationDate"
                 className="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500 focus:border-blue-500 outline-none"
               />
             </div>

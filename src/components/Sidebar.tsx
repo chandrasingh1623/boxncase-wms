@@ -11,6 +11,8 @@ import {
   Send,
   Settings,
   X,
+  Clock,
+  Archive,
 } from 'lucide-react'
 
 interface NavItem {
@@ -18,12 +20,15 @@ interface NavItem {
   href: string
   icon: React.ElementType
   adminOnly?: boolean
+  badge?: boolean
 }
 
 const navItems: NavItem[] = [
   { name: 'Dashboard', href: '/', icon: Home },
   { name: 'Inventory', href: '/inventory', icon: Package },
   { name: 'Receiving', href: '/inventory/receive', icon: Truck },
+  { name: 'Expiration Alerts', href: '/inventory/expiration', icon: Clock, badge: true },
+  { name: 'Dead Stock', href: '/inventory/no-orders', icon: Archive },
   { name: 'Orders', href: '/orders', icon: ShoppingCart },
   { name: 'Shipments', href: '/shipments', icon: Send },
   { name: 'Settings', href: '/settings', icon: Settings, adminOnly: true },
@@ -33,9 +38,10 @@ interface SidebarProps {
   userRole: 'ADMIN' | 'EMPLOYEE'
   isOpen: boolean
   onClose: () => void
+  expirationAlertCount?: number
 }
 
-export function Sidebar({ userRole, isOpen, onClose }: SidebarProps) {
+export function Sidebar({ userRole, isOpen, onClose, expirationAlertCount = 0 }: SidebarProps) {
   const pathname = usePathname()
 
   const filteredNavItems = navItems.filter(
@@ -110,7 +116,12 @@ export function Sidebar({ userRole, isOpen, onClose }: SidebarProps) {
                   }`}
                 >
                   <item.icon className={`h-5 w-5 flex-shrink-0 ${isActive ? '' : 'text-[#499C70]'}`} />
-                  {item.name}
+                  <span className="flex-1">{item.name}</span>
+                  {item.badge && expirationAlertCount > 0 && (
+                    <span className="ml-auto inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-red-500 rounded-full">
+                      {expirationAlertCount}
+                    </span>
+                  )}
                 </Link>
               )
             })}
