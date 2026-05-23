@@ -68,7 +68,6 @@ export default async function DashboardPage() {
     outOfStockCount,
     recentOrders,
     lowStockProducts,
-    criticalBatches,
   ] = await Promise.all([
     // Pending orders
     prisma.order.count({
@@ -131,8 +130,17 @@ export default async function DashboardPage() {
         lowStockThreshold: true,
       },
     }),
-    // Critical expiration batches (expired or expiring within 7 days)
-    prisma.inventoryBatch.findMany({
+  ])
+
+  // Query critical batches separately to handle missing table gracefully
+  let criticalBatches: {
+    id: string
+    quantity: number
+    expirationDate: Date | null
+    product: { id: string; name: string; sku: string }
+  }[] = []
+  try {
+    criticalBatches = await prisma.inventoryBatch.findMany({
       where: {
         expirationDate: { lt: in7Days },
         quantity: { gt: 0 },
@@ -144,8 +152,10 @@ export default async function DashboardPage() {
           select: { id: true, name: true, sku: true },
         },
       },
-    }),
-  ])
+    })
+  } catch {
+    // Table may not exist yet
+  }
 
   const formatDate = (date: Date) => {
     return date.toLocaleDateString('en-US', {

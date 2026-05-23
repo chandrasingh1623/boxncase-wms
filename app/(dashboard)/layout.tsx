@@ -14,13 +14,18 @@ export default async function Layout({
     redirect('/login')
   }
 
-  const in7Days = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-  const expirationAlertCount = await prisma.inventoryBatch.count({
-    where: {
-      expirationDate: { lt: in7Days },
-      quantity: { gt: 0 },
-    },
-  })
+  let expirationAlertCount = 0
+  try {
+    const in7Days = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    expirationAlertCount = await prisma.inventoryBatch.count({
+      where: {
+        expirationDate: { lt: in7Days },
+        quantity: { gt: 0 },
+      },
+    })
+  } catch {
+    // Table may not exist yet if migration hasn't run
+  }
 
   return (
     <DashboardLayout
