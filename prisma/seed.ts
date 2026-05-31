@@ -26,11 +26,11 @@ async function main() {
   const passwordHash = await bcrypt.hash('changeme123', 12)
 
   const admin = await prisma.user.upsert({
-    where: { tenantId_email: { tenantId: tenant.id, email: 'admin@boxncase.com' } },
+    where: { tenantId_email: { tenantId: tenant.id, email: 'admin@example.com' } },
     update: {},
     create: {
       tenantId: tenant.id,
-      email: 'admin@boxncase.com',
+      email: 'admin@example.com',
       name: 'Admin User',
       passwordHash,
       role: 'ADMIN',
@@ -38,11 +38,11 @@ async function main() {
   })
 
   const employee = await prisma.user.upsert({
-    where: { tenantId_email: { tenantId: tenant.id, email: 'employee@boxncase.com' } },
+    where: { tenantId_email: { tenantId: tenant.id, email: 'employee@example.com' } },
     update: {},
     create: {
       tenantId: tenant.id,
-      email: 'employee@boxncase.com',
+      email: 'employee@example.com',
       name: 'Employee User',
       passwordHash,
       role: 'EMPLOYEE',

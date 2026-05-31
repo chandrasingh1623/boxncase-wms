@@ -1,36 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BoxNCase WMS
 
-## Getting Started
+A multi-tenant **Warehouse Management System** for ecommerce fulfillment. It syncs
+products and orders from Shopify, tracks inventory down to the batch level, and buys
+shipping labels through ShipStation — all from a single dashboard.
 
-First, run the development server:
+## Features
+
+- **Shopify sync** — import products and orders, with progress tracking and webhook support.
+- **Shipping** — real-time rate shopping and label generation via the ShipStation V2 API,
+  plus cancel-label and reship flows.
+- **Inventory management** — receiving, stock adjustments, and per-product transaction history.
+- **Batch tracking** — inventory batches with FEFO (first-expired-first-out) depletion,
+  expiration alerts, and dead-stock detection.
+- **Multi-tenant** — subdirectory-based tenant routing so multiple warehouses run on one deployment.
+- **Auth & roles** — NextAuth (v5) with `ADMIN` / `EMPLOYEE` roles and user management.
+
+## Tech stack
+
+| Layer     | Choice                                                                  |
+| --------- | ----------------------------------------------------------------------- |
+| Framework | [Next.js 16](https://nextjs.org) (App Router)                           |
+| UI        | React 19, Tailwind CSS 4, lucide-react                                  |
+| Auth      | NextAuth v5 (`@auth/prisma-adapter`)                                    |
+| Database  | PostgreSQL via [Prisma 7](https://www.prisma.io) (`@prisma/adapter-pg`) |
+| Hosting   | Vercel                                                                  |
+
+## Getting started
+
+### Prerequisites
+
+- Node.js 20+
+- A PostgreSQL database
+- Shopify and ShipStation API credentials
+
+### Setup
 
 ```bash
+# 1. Install dependencies
+npm install
+
+# 2. Configure environment variables (see below) in .env.local
+#    Never commit real credentials — .env* is gitignored.
+
+# 3. Apply the database schema and seed demo data
+npx prisma migrate deploy
+npm run db:seed            # optional
+
+# 4. Run the dev server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) to view the app.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The seed creates demo `ADMIN` and `EMPLOYEE` users — see `prisma/seed.ts` for the
+credentials and change them before deploying anywhere real.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Environment variables
 
-## Learn More
+Set these in `.env.local` (none are committed):
 
-To learn more about Next.js, take a look at the following resources:
+- `DATABASE_URL` — PostgreSQL connection string
+- `NEXTAUTH_SECRET`, `NEXTAUTH_URL` — auth session config
+- `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_ACCESS_TOKEN`, `SHOPIFY_WEBHOOK_SECRET` — Shopify integration
+- `SHIPSTATION_API_KEY` — ShipStation V2 API key
+- `WAREHOUSE_CITY`, `WAREHOUSE_STATE`, `WAREHOUSE_ZIP`, `WAREHOUSE_COUNTRY` — ship-from address
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Scripts
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Command                     | Description                          |
+| --------------------------- | ------------------------------------ |
+| `npm run dev`               | Start the development server         |
+| `npm run build`             | Generate the Prisma client and build |
+| `npm run start`             | Start the production server          |
+| `npm run lint`              | Run ESLint                           |
+| `npm run db:migrate:deploy` | Apply pending Prisma migrations      |
+| `npm run db:seed`           | Seed the database                    |
 
-## Deploy on Vercel
+## Data model
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The core Prisma models are `Tenant`, `User`, `Product`, `InventoryBatch`,
+`InventoryTransaction`, `Order`, `OrderItem`, and `Shipment`. See
+[`prisma/schema.prisma`](./prisma/schema.prisma) for the full schema.
